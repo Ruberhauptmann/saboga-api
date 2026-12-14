@@ -44,7 +44,6 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "drf_link_header_pagination",
-    "django_prometheus",
     "api",
 ]
 
@@ -57,7 +56,6 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "api.instrumentation.RankHistoryMiddleware",
     "django_prometheus.middleware.PrometheusAfterMiddleware",
 ]
 
