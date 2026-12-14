@@ -6,7 +6,7 @@ uv run python manage.py migrate
 
 # Run DB seeding
 echo "Seeding database..."
-uv run python manage.py runscript seed_dev_db
+#uv run python manage.py runscript seed_dev_db
 
 echo "Collecting static files..."
 uv run python manage.py collectstatic --noinput
