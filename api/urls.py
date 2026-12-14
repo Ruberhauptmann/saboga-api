@@ -6,6 +6,8 @@ from .views import (
     CategoryViewSet,
     DesignerViewSet,
     FamilyViewSet,
+    GraphDetailView,
+    GraphListView,
     MechanicViewSet,
     SearchView,
     StatsView,
@@ -22,4 +24,6 @@ urlpatterns = [
     path("", include(router.urls)),
     path("search/", SearchView.as_view(), name="global-search"),
     path("stats/", StatsView.as_view(), name="global-stats"),
+    path("graphs/", GraphListView.as_view(), name="graph-list"),
+    path("graphs/<str:graph_type>/", GraphDetailView.as_view(), name="graph-detail"),
 ]
