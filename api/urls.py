@@ -8,6 +8,7 @@ from .views import (
     FamilyViewSet,
     MechanicViewSet,
     SearchView,
+    StatsView,
 )
 
 router = DefaultRouter()
@@ -20,4 +21,5 @@ router.register("mechanics", MechanicViewSet, basename="mechanic")
 urlpatterns = [
     path("", include(router.urls)),
     path("search/", SearchView.as_view(), name="global-search"),
+    path("stats/", StatsView.as_view(), name="global-stats"),
 ]
