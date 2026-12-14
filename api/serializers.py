@@ -87,7 +87,21 @@ class BoardgameListSerializer(serializers.ModelSerializer):
         ]
 
 
+class RankSnapshotSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.RankHistory
+        fields: ClassVar[list[str]] = [
+            "date",
+            "bgg_rank",
+            "bgg_average_rating",
+            "bgg_geek_rating",
+            "usersrated",
+        ]
+
+
 class BoardgameDetailSerializer(BoardgameListSerializer):
+    rank_trend = serializers.SerializerMethodField()
+
     class Meta(BoardgameListSerializer.Meta):
         model = models.Boardgame
         fields: ClassVar[list[str]] = [
@@ -100,7 +114,44 @@ class BoardgameDetailSerializer(BoardgameListSerializer):
             "playingtime",
             "minplaytime",
             "maxplaytime",
+            "rank_trend",
         ]
+
+    def get_rank_trend(self, obj) -> list[dict]:
+        """The last 30 rank/rating snapshots, oldest first (sparkline data)."""
+        snapshots = obj.rank_history.order_by("-date").values(
+            "date",
+            "bgg_rank",
+            "bgg_average_rating",
+            "bgg_geek_rating",
+            "usersrated",
+        )[:30]
+        return list(reversed(list(snapshots)))
+
+
+class MoverSerializer(serializers.Serializer):
+    bgg_id = serializers.IntegerField()
+    name = serializers.CharField()
+    thumbnail = serializers.ImageField(default=None)
+    bgg_rank = serializers.IntegerField(allow_null=True)
+    previous_rank = serializers.IntegerField(allow_null=True)
+    rank_change = serializers.IntegerField()
+    bgg_average_rating = serializers.FloatField(allow_null=True)
+    previous_rating = serializers.FloatField(allow_null=True)
+    rating_change = serializers.SerializerMethodField()
+
+    def get_rating_change(self, obj) -> float | None:
+        if obj.current_rating is None or obj.previous_rating is None:
+            return None
+        return round(obj.current_rating - obj.previous_rating, 3)
+
+
+class MoversResponseSerializer(serializers.Serializer):
+    window_days = serializers.IntegerField()
+    latest_date = serializers.DateField(allow_null=True)
+    baseline_date = serializers.DateField(allow_null=True)
+    gainers = MoverSerializer(many=True)
+    losers = MoverSerializer(many=True)
 
 
 class NetworkSerializer(serializers.ModelSerializer):
@@ -245,12 +296,42 @@ class GraphEdgeSerializer(serializers.Serializer):
     source = serializers.CharField()
     target = serializers.CharField()
     weight = serializers.IntegerField()
+    lift = serializers.FloatField(required=False, allow_null=True)
+
+
+class EgoGraphSerializer(serializers.Serializer):
+    center = serializers.CharField()
+    nodes = GraphNodeSerializer(many=True)
+    edges = GraphEdgeSerializer(many=True)
+    meta = serializers.JSONField()
 
 
 class CommunitySerializer(serializers.Serializer):
     id = serializers.IntegerField()
     size = serializers.IntegerField()
     top_labels = serializers.ListField(child=serializers.CharField())
+
+
+class GameStatSerializer(serializers.Serializer):
+    bgg_id = serializers.IntegerField()
+    name = serializers.CharField()
+    bgg_rank = serializers.IntegerField(allow_null=True)
+    bgg_average_rating = serializers.FloatField(allow_null=True)
+    year_published = serializers.IntegerField(allow_null=True)
+
+
+class CommunityDetailSerializer(serializers.Serializer):
+    community = CommunitySerializer()
+    entities = GraphNodeSerializer(many=True)
+    games = GameStatSerializer(many=True)
+
+
+class GraphPathSerializer(serializers.Serializer):
+    graph_type = serializers.CharField()
+    source = serializers.CharField()
+    target = serializers.CharField()
+    distance = serializers.IntegerField()
+    path = GraphNodeSerializer(many=True)
 
 
 class HubSerializer(serializers.Serializer):

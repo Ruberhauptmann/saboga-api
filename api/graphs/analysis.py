@@ -93,10 +93,12 @@ def analyse(graph: nx.Graph) -> tuple[list[dict], list[dict], dict]:
             }
         )
 
-    edges = [
-        {"source": source, "target": target, "weight": attrs["weight"]}
-        for source, target, attrs in graph.edges(data=True)
-    ]
+    edges = []
+    for source, target, attrs in graph.edges(data=True):
+        edge = {"source": source, "target": target, "weight": attrs["weight"]}
+        if "lift" in attrs:
+            edge["lift"] = attrs["lift"]
+        edges.append(edge)
     edges.sort(key=lambda edge: -edge["weight"])
 
     meta: dict = {

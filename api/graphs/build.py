@@ -10,11 +10,20 @@ from api.logger import configure_logger
 logger = configure_logger()
 
 
-def build_projection(relation: str, min_weight: int) -> models.ProjectedGraphData:
+def build_projection(
+    relation: str,
+    min_weight: int,
+    *,
+    min_games: int | None = None,
+    max_nodes: int | None = None,
+) -> models.ProjectedGraphData:
     """Build one co-occurrence network and store it as a new snapshot."""
-    graph = cooccurrence.build_cooccurrence(relation, min_weight=min_weight)
+    graph, pruning = cooccurrence.build_cooccurrence(
+        relation, min_weight=min_weight, min_games=min_games, max_nodes=max_nodes
+    )
     nodes, edges, meta = analysis.analyse(graph)
     meta["relation"] = relation
+    meta.update(pruning)
 
     snapshot = models.ProjectedGraphData.objects.create(
         graph_type=relation,
@@ -29,6 +38,77 @@ def build_projection(relation: str, min_weight: int) -> models.ProjectedGraphDat
         meta["node_count"],
         meta["edge_count"],
         len(meta["communities"]),
+    )
+    return snapshot
+
+
+def build_cross_projection(
+    rel_a: str = "category",
+    rel_b: str = "mechanic",
+    min_weight: int = 1,
+    *,
+    min_games: int | None = None,
+    max_nodes: int | None = None,
+) -> models.ProjectedGraphData:
+    """Build the bipartite category x mechanic projection as a snapshot.
+
+    Edge weight is the number of shared games, lift how distinctive the
+    pairing is; P(mechanic | category) is derivable from weight and the
+    category node's game_count.
+    """
+    graph, pruning = cooccurrence.build_cross_cooccurrence(
+        rel_a, rel_b, min_weight, min_games=min_games, max_nodes=max_nodes
+    )
+    nodes, edges, meta = analysis.analyse(graph)
+    meta["relation"] = f"{rel_a}_{rel_b}"
+    meta["relations"] = [rel_a, rel_b]
+    meta.update(pruning)
+
+    snapshot = models.ProjectedGraphData.objects.create(
+        graph_type=f"{rel_a}_{rel_b}",
+        created_at=timezone.now(),
+        nodes=nodes,
+        edges=edges,
+        meta=meta,
+    )
+    logger.info(
+        "Built %s cross graph: %d nodes, %d edges",
+        meta["relation"],
+        meta["node_count"],
+        meta["edge_count"],
+    )
+    return snapshot
+
+
+def build_designer_style(
+    *,
+    min_games: int | None = None,
+    max_nodes: int | None = None,
+    min_shared: int = 3,
+) -> models.ProjectedGraphData:
+    """Build the designer-style similarity graph as a snapshot.
+
+    Designers are connected by the mechanics/categories their games draw
+    on, not by direct collaboration.
+    """
+    graph, pruning = cooccurrence.build_designer_style_graph(
+        min_games=min_games, max_nodes=max_nodes, min_shared=min_shared
+    )
+    nodes, edges, meta = analysis.analyse(graph)
+    meta["relation"] = "designer_style"
+    meta.update(pruning)
+
+    snapshot = models.ProjectedGraphData.objects.create(
+        graph_type="designer_style",
+        created_at=timezone.now(),
+        nodes=nodes,
+        edges=edges,
+        meta=meta,
+    )
+    logger.info(
+        "Built designer-style graph: %d nodes, %d edges",
+        meta["node_count"],
+        meta["edge_count"],
     )
     return snapshot
 
@@ -126,10 +206,18 @@ def _entity_game_counts() -> dict[str, int]:
     return counts
 
 
-def build_all(min_weight: int, with_heterogeneous: bool = False) -> dict:
+def build_all(
+    min_weight: int,
+    with_heterogeneous: bool = False,
+    *,
+    min_games: int | None = None,
+    max_nodes: int | None = None,
+) -> dict:
     built = {}
     for relation in cooccurrence.RELATION_MODELS:
-        built[relation] = build_projection(relation, min_weight)
+        built[relation] = build_projection(
+            relation, min_weight, min_games=min_games, max_nodes=max_nodes
+        )
     if with_heterogeneous:
         build_heterogeneous(min_weight)
         built["heterogeneous"] = "built"
