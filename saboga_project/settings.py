@@ -143,6 +143,9 @@ BGG_USERNAME = os.getenv("BGG_USERNAME", "")
 BGG_PASSWORD = os.getenv("BGG_PASSWORD", "")
 BGG_API_KEY = os.getenv("BGG_API_KEY", "")
 
+# Bearer token for the BGG ranks zip upload endpoint
+IMPORT_TOKEN = os.getenv("IMPORT_TOKEN", "")
+
 
 REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "drf_link_header_pagination.LinkHeaderPagination",

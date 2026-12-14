@@ -295,3 +295,13 @@ class HeterogeneousGraphSerializer(serializers.ModelSerializer):
             "edges",
             "meta",
         ]
+
+
+class ImportSummarySerializer(serializers.Serializer):
+    csv_file = serializers.CharField()
+    total_rows = serializers.IntegerField()
+    created = serializers.IntegerField()
+    updated = serializers.IntegerField()
+    skipped_unranked = serializers.IntegerField()
+    skipped_malformed = serializers.IntegerField()
+    duplicate_rows = serializers.IntegerField()

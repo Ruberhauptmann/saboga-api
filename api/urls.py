@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     BoardgameViewSet,
+    BggRanksImportView,
     CategoryViewSet,
     DesignerViewSet,
     FamilyViewSet,
@@ -21,6 +22,7 @@ router.register("families", FamilyViewSet, basename="family")
 router.register("mechanics", MechanicViewSet, basename="mechanic")
 
 urlpatterns = [
+    path("boardgames/import/", BggRanksImportView.as_view(), name="bgg-ranks-import"),
     path("", include(router.urls)),
     path("search/", SearchView.as_view(), name="global-search"),
     path("stats/", StatsView.as_view(), name="global-stats"),
