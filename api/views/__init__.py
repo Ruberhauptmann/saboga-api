@@ -2,7 +2,13 @@ from .boardgame import BoardgameViewSet
 from .category import CategoryViewSet
 from .designer import DesignerViewSet
 from .family import FamilyViewSet
-from .graphs import GraphDetailView, GraphListView
+from .graphs import (
+    GraphCommunityView,
+    GraphDetailView,
+    GraphEgoView,
+    GraphListView,
+    GraphPathView,
+)
 from .import_ranks import BggRanksImportView
 from .mechanic import MechanicViewSet
 from .search import SearchView
@@ -14,8 +20,11 @@ __all__ = [
     "CategoryViewSet",
     "DesignerViewSet",
     "FamilyViewSet",
+    "GraphCommunityView",
     "GraphDetailView",
+    "GraphEgoView",
     "GraphListView",
+    "GraphPathView",
     "MechanicViewSet",
     "SearchView",
     "StatsView",
