@@ -29,18 +29,6 @@ class MechanicListSerializer(serializers.ModelSerializer):
         fields: ClassVar[list[str]] = ["id", "name", "bgg_id", "type"]
 
 
-class RankHistorySerializer(serializers.ModelSerializer):
-    class Meta:
-        model = models.RankHistory
-        fields: ClassVar[list[str]] = [
-            "id",
-            "date",
-            "bgg_rank",
-            "bgg_geek_rating",
-            "bgg_average_rating",
-        ]
-
-
 class BoardgameSimpleSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.Boardgame
@@ -62,8 +50,6 @@ class BoardgameListSerializer(serializers.ModelSerializer):
             "name",
             "bgg_geek_rating",
             "bgg_average_rating",
-            "bgg_rank_trend",
-            "mean_trend",
             "categories",
             "designers",
             "families",
@@ -73,37 +59,7 @@ class BoardgameListSerializer(serializers.ModelSerializer):
         ]
 
 
-class BoardgameRankHistorySerializer(BoardgameListSerializer):
-    """Inherits from the List serializer but adds the annotated
-    historical and difference fields.
-    """
-
-    # Annotated fields from the queryset
-    past_rank = serializers.IntegerField(read_only=True)
-    past_geek_rating = serializers.FloatField(read_only=True)
-    past_avg_rating = serializers.FloatField(read_only=True)
-
-    # Calculated difference fields
-    bgg_rank_change = serializers.IntegerField(read_only=True)
-    bgg_geek_rating_change = serializers.FloatField(read_only=True)
-    bgg_average_rating_change = serializers.FloatField(read_only=True)
-
-    class Meta(BoardgameListSerializer.Meta):
-        # Add the new fields to the existing list
-        fields: ClassVar[list[str]] = [
-            *BoardgameListSerializer.Meta.fields,
-            "past_rank",
-            "past_geek_rating",
-            "past_avg_rating",
-            "bgg_rank_change",
-            "bgg_geek_rating_change",
-            "bgg_average_rating_change",
-        ]
-
-
 class BoardgameDetailSerializer(BoardgameListSerializer):
-    bgg_rank_history = RankHistorySerializer(many=True, read_only=True)
-
     class Meta(BoardgameListSerializer.Meta):
         model = models.Boardgame
         fields: ClassVar[list[str]] = [
@@ -116,7 +72,6 @@ class BoardgameDetailSerializer(BoardgameListSerializer):
             "playingtime",
             "minplaytime",
             "maxplaytime",
-            "bgg_rank_history",
         ]
 
 
@@ -126,7 +81,6 @@ class NetworkSerializer(serializers.ModelSerializer):
         fields: ClassVar[list[str]] = ["id", "nodes", "edges"]
 
 
-# Graph response serializers used by GraphViewSet
 class BaseGraphSerializer(serializers.Serializer):
     """Generic schema for a graph dictionary returned from the service."""
 
@@ -156,12 +110,6 @@ class BuildAllGraphsResultSerializer(serializers.Serializer):
 class AllGraphsSerializer(serializers.Serializer):
     heterogeneous = BaseGraphSerializer()
     projected = serializers.DictField(child=BaseGraphSerializer())
-
-
-class LatestRankHistoryTimestampSerializer(serializers.Serializer):
-    """Simple container used by the metrics endpoint."""
-
-    latest_rank_history_timestamp = serializers.FloatField()
 
 
 class CategoryDetailSerializer(CategoryListSerializer):
@@ -210,21 +158,4 @@ class MechanicDetailSerializer(MechanicListSerializer):
 
 class SearchResultSerializer(serializers.Serializer):
     type = serializers.CharField()
-    # Use a generic field or point to specific serializers
     data = serializers.JSONField()
-
-
-class PredictionSerializer(serializers.Serializer):
-    date = serializers.DateTimeField()
-    bgg_rank = serializers.IntegerField()
-    bgg_rank_confidence_interval = serializers.ListField(
-        child=serializers.FloatField(), min_length=2, max_length=2
-    )
-    bgg_average_rating = serializers.FloatField()
-    bgg_average_rating_confidence_interval = serializers.ListField(
-        child=serializers.FloatField(), min_length=2, max_length=2
-    )
-    bgg_geek_rating = serializers.FloatField()
-    bgg_geek_rating_confidence_interval = serializers.ListField(
-        child=serializers.FloatField(), min_length=2, max_length=2
-    )

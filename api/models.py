@@ -1,5 +1,3 @@
-from typing import ClassVar
-
 from django.db import models
 
 
@@ -66,13 +64,6 @@ class Boardgame(BaseModel):
     name = models.CharField(max_length=1024, default="")
     bgg_geek_rating = models.FloatField(null=True, blank=True)
     bgg_average_rating = models.FloatField(null=True, blank=True)
-    bgg_rank_volatility = models.FloatField(null=True, blank=True)
-    bgg_rank_trend = models.FloatField(null=True, blank=True)
-    bgg_geek_rating_volatility = models.FloatField(null=True, blank=True)
-    bgg_geek_rating_trend = models.FloatField(null=True, blank=True)
-    bgg_average_rating_volatility = models.FloatField(null=True, blank=True)
-    bgg_average_rating_trend = models.FloatField(null=True, blank=True)
-    mean_trend = models.FloatField(null=True, blank=True)
 
     description = models.TextField(blank=True, default="")
     image = models.ImageField(blank=True, null=True)
@@ -99,28 +90,6 @@ class Boardgame(BaseModel):
         return self.name
 
 
-class RankHistory(BaseModel):
-    date = models.DateField(db_index=True)
-    boardgame = models.ForeignKey(
-        Boardgame, on_delete=models.CASCADE, related_name="bgg_rank_history"
-    )
-    bgg_rank = models.IntegerField(null=True, blank=True)
-    bgg_geek_rating = models.FloatField(null=True, blank=True)
-    bgg_average_rating = models.FloatField(null=True, blank=True)
-
-    class Meta:
-        db_table = "rank_history"
-        indexes: ClassVar[list[models.Index]] = [
-            models.Index(
-                fields=["boardgame", "date"], name="ix_rankhistory_boardgame_date"
-            )
-        ]
-
-    def __str__(self) -> str:
-        return f"{self.boardgame} on {self.date}"
-
-
-# JSON network and graph storage
 class BoardgameNetwork(BaseModel):
     nodes = models.JSONField()
     edges = models.JSONField()
