@@ -159,8 +159,15 @@ class Command(BaseCommand):
         for snapshot_date, rows in zip(snapshot_dates, snapshots, strict=True):
             if create_games:
                 known = self._create_missing_games(rows, known)
-            history = [
-                models.RankHistory(
+            # Some archived snapshots contain duplicate bgg_id rows (e.g.
+            # 2026-12-07); dedupe by (boardgame, date), keeping the last
+            # occurrence, or Postgres rejects the upsert batch with
+            # "ON CONFLICT DO UPDATE cannot affect row a second time".
+            by_key: dict[tuple[int, date], models.RankHistory] = {}
+            for row in rows:
+                if row.bgg_id not in known:
+                    continue
+                by_key[(known[row.bgg_id], snapshot_date)] = models.RankHistory(
                     boardgame_id=known[row.bgg_id],
                     date=snapshot_date,
                     bgg_rank=row.rank,
@@ -168,9 +175,7 @@ class Command(BaseCommand):
                     bgg_geek_rating=row.geek_rating,
                     usersrated=row.usersrated,
                 )
-                for row in rows
-                if row.bgg_id in known
-            ]
+            history = list(by_key.values())
             for offset in range(0, len(history), BULK_BATCH_SIZE):
                 models.RankHistory.objects.bulk_create(
                     history[offset : offset + BULK_BATCH_SIZE],
