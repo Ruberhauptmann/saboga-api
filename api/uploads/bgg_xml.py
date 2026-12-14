@@ -31,7 +31,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
 from PIL import Image
-from django.db.models import F
+from django.db.models import F, Max
 
 from api import models
 from api.logger import configure_logger
@@ -372,7 +372,7 @@ def discover_new(
     type-filtered thing request.
     """
     max_id = (
-        models.Boardgame.objects.aggregate(models.Max("bgg_id"))["bgg_id__max"] or 0
+        models.Boardgame.objects.aggregate(Max("bgg_id"))["bgg_id__max"] or 0
     )
     ids = list(range(max_id + 1, max_id + stride + 1))
     logger.info("Discovery sweep: ids %s..%s", ids[0], ids[-1])
