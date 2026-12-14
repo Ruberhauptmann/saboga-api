@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.db import models
 
 
@@ -88,6 +90,36 @@ class Boardgame(BaseModel):
 
     def __str__(self) -> str:  # pragma: no cover
         return self.name
+
+
+class RankHistory(BaseModel):
+    """One rank/rating snapshot per boardgame and sync day.
+
+    Rows are written by the XML API sync (api.uploads.bgg_xml) so the
+    historical rating and rank data survives between syncs, unlike the
+    current-state fields on Boardgame which are overwritten each time.
+    """
+
+    boardgame = models.ForeignKey(
+        Boardgame, on_delete=models.CASCADE, related_name="rank_history"
+    )
+    date = models.DateField(db_index=True)
+    bgg_rank = models.IntegerField(null=True, blank=True)
+    bgg_average_rating = models.FloatField(null=True, blank=True)
+    bgg_geek_rating = models.FloatField(null=True, blank=True)
+    usersrated = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        db_table = "rank_history"
+        constraints: ClassVar = [
+            models.UniqueConstraint(
+                fields=("boardgame", "date"), name="uniq_rankhistory_boardgame_date"
+            )
+        ]
+        ordering: ClassVar = ["date"]
+
+    def __str__(self) -> str:
+        return f"{self.boardgame_id} @ {self.date}"
 
 
 class BoardgameNetwork(BaseModel):

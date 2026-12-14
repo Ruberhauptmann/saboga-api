@@ -226,3 +226,82 @@ class StatsResponseSerializer(serializers.Serializer):
     top_designers = TaxonomyStatSerializer(many=True)
     top_families = TaxonomyStatSerializer(many=True)
     games_by_decade = DecadeStatSerializer(many=True)
+
+
+class GraphNodeSerializer(serializers.Serializer):
+    id = serializers.CharField()
+    label = serializers.CharField()
+    bgg_id = serializers.IntegerField(required=False, allow_null=True)
+    community = serializers.IntegerField(required=False, allow_null=True)
+    degree = serializers.IntegerField(required=False)
+    weighted_degree = serializers.IntegerField(required=False)
+    is_bridge = serializers.BooleanField(required=False)
+    game_count = serializers.IntegerField(required=False, allow_null=True)
+    avg_rating = serializers.FloatField(required=False, allow_null=True)
+    avg_rank = serializers.FloatField(required=False, allow_null=True)
+
+
+class GraphEdgeSerializer(serializers.Serializer):
+    source = serializers.CharField()
+    target = serializers.CharField()
+    weight = serializers.IntegerField()
+
+
+class CommunitySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    size = serializers.IntegerField()
+    top_labels = serializers.ListField(child=serializers.CharField())
+
+
+class HubSerializer(serializers.Serializer):
+    node_id = serializers.CharField()
+    label = serializers.CharField()
+    community = serializers.IntegerField(allow_null=True)
+    weighted_degree = serializers.IntegerField()
+    degree = serializers.IntegerField()
+
+
+class GraphSummarySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.ProjectedGraphData
+        fields: ClassVar[list[str]] = [
+            "graph_type",
+            "created_at",
+            "updated_at",
+            "meta",
+        ]
+
+
+class GraphDetailSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.ProjectedGraphData
+        fields: ClassVar[list[str]] = [
+            "graph_type",
+            "created_at",
+            "updated_at",
+            "nodes",
+            "edges",
+            "meta",
+        ]
+
+
+class HeterogeneousGraphSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.HeterogeneousGraphData
+        fields: ClassVar[list[str]] = [
+            "created_at",
+            "updated_at",
+            "nodes",
+            "edges",
+            "meta",
+        ]
+
+
+class ImportSummarySerializer(serializers.Serializer):
+    csv_file = serializers.CharField()
+    total_rows = serializers.IntegerField()
+    created = serializers.IntegerField()
+    updated = serializers.IntegerField()
+    skipped_unranked = serializers.IntegerField()
+    skipped_malformed = serializers.IntegerField()
+    duplicate_rows = serializers.IntegerField()
