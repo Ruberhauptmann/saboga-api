@@ -1,4 +1,29 @@
 
+.. _changelog-0.2.2:
+
+0.2.2 — 2026-12-14
+------------------
+
+Added
+^^^^^
+
+- New ``seed_dev_bgg`` management command (and ``just seed-dev-data``) that
+  seeds the development database with a downscaled copy of real BoardGameGeek
+  data: real games, ranks and rating history backfilled from public daily
+  ranking snapshots, plus taxonomy, descriptions and images via the XML API.
+- New ``backfill_history`` management command that replays archived daily
+  ranking snapshots into ``RankHistory`` for a production catalog, with
+  configurable date range and stride.
+- New ``api.uploads.bgg_historicals`` module shared by both commands.
+
+Fixed
+^^^^^
+
+- ``backfill_history`` no longer crashes with ``ON CONFLICT DO UPDATE cannot
+  affect row a second time`` when an archived snapshot contains duplicate
+  ``bgg_id`` rows (e.g. 2026-12-07): rows are deduplicated by game and day
+  before the upsert.
+
 .. _changelog-0.0.60:
 
 0.0.60 — 2025-10-20
