@@ -195,7 +195,10 @@ class Command(BaseCommand):
     def _create_missing_games(
         self, rows: list[bgg_historicals.RankRow], known: dict[int, int]
     ) -> dict[int, int]:
-        missing = [row for row in rows if row.bgg_id not in known]
+        # Dedupe by bgg_id, keeping the last occurrence: some archived
+        # snapshots contain duplicate rows, and bulk-creating two Boardgame
+        # rows with the same bgg_id violates the bgg_id unique constraint.
+        missing = {row.bgg_id: row for row in rows if row.bgg_id not in known}
         if not missing:
             return known
         created = models.Boardgame.objects.bulk_create(
@@ -207,7 +210,7 @@ class Command(BaseCommand):
                 bgg_average_rating=row.average_rating,
                 bgg_geek_rating=row.geek_rating,
             )
-            for row in missing
+            for row in missing.values()
         )
         known.update({game.bgg_id: game.pk for game in created})
         return known
