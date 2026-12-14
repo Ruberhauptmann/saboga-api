@@ -33,6 +33,10 @@ django-makemigrations:
 	@docker rm saboga-manage >/dev/null 2>&1 || true
 	@echo "Done. Review new migration files in api/migrations."
 
+# Seed the dev database with a downscaled real-BGG dataset (history + taxonomy)
+seed-dev-data *args:
+	@docker compose -f api-testing/docker-compose.yml --profile manage run --rm -v "{{justfile_directory()}}/api:/app/api" saboga-manage python manage.py seed_dev_bgg {{args}}
+
 # Install the development environment
 environment:
 	@if command -v uv > /dev/null; then \
