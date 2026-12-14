@@ -20,6 +20,13 @@ logger = configure_logger()
 NAME_MAX_LENGTH = models.Boardgame._meta.get_field("name").max_length  # noqa: SLF001
 BATCH_SIZE = 1000
 
+# The endpoint is unauthenticated, so it must refuse anything that is not
+# unmistakably a real BGG ranks dump: a genuine dump has tens of thousands
+# of ranked rows, so a toy upload fails these thresholds.
+DUMP_CSV_MARKER = "boardgames_ranks"
+MIN_VALID_ROWS = 100
+MAX_MALFORMED_RATIO = 0.1
+
 
 class BggZipError(ValueError):
     """Raised when the uploaded file is not a usable BGG ranks dump."""
@@ -66,13 +73,15 @@ def parse_bgg_ranks_zip(data: bytes, include_unranked: bool = False) -> ParseRes
         raise BggZipError("Upload is not a valid zip archive.") from exc
 
     csv_members = [name for name in archive.namelist() if name.lower().endswith(".csv")]
-    if not csv_members:
-        raise BggZipError("Zip archive contains no CSV file.")
-
     csv_name = next(
-        (name for name in csv_members if "boardgames_ranks" in name.lower()),
-        csv_members[0],
+        (name for name in csv_members if DUMP_CSV_MARKER in name.lower()), None
     )
+    if csv_name is None:
+        raise BggZipError(
+            "Zip archive does not contain a BGG ranks dump "
+            f"(expected a CSV named like '{DUMP_CSV_MARKER}*.csv', "
+            f"found {csv_members or 'no CSVs'})."
+        )
 
     rows: list[RanksRow] = []
     total = skipped_unranked = skipped_malformed = duplicate_rows = 0
@@ -109,6 +118,17 @@ def parse_bgg_ranks_zip(data: bytes, include_unranked: bool = False) -> ParseRes
                 duplicate_rows += 1
             by_id[parsed.bgg_id] = parsed
         rows = list(by_id.values())
+
+    if len(rows) < MIN_VALID_ROWS:
+        raise BggZipError(
+            f"Only {len(rows)} usable rows in {csv_name} — a real BGG ranks "
+            f"dump contains tens of thousands. Upload refused."
+        )
+    if total and skipped_malformed / total > MAX_MALFORMED_RATIO:
+        raise BggZipError(
+            f"{skipped_malformed} of {total} rows in {csv_name} are malformed — "
+            f"this does not look like a BGG ranks dump. Upload refused."
+        )
 
     logger.info(
         "Parsed %s rows from %s (%d unranked, %d malformed, %d duplicate skipped)",
