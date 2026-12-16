@@ -386,6 +386,10 @@ class GraphDetailSerializer(serializers.ModelSerializer):
 
 
 class HeterogeneousGraphSerializer(serializers.ModelSerializer):
+    # Only the 2D taste-map coordinates ship here; the full 64-dim
+    # vectors stay on the snapshot for the similarity endpoint.
+    embeddings = serializers.SerializerMethodField()
+
     class Meta:
         model = models.HeterogeneousGraphData
         fields: ClassVar[list[str]] = [
@@ -394,7 +398,18 @@ class HeterogeneousGraphSerializer(serializers.ModelSerializer):
             "nodes",
             "edges",
             "meta",
+            "embeddings",
         ]
+
+    def get_embeddings(self, obj) -> dict | None:
+        data = obj.embeddings
+        if not data:
+            return None
+        return {
+            "method": data.get("method"),
+            "dimensions": data.get("dimensions"),
+            "coords": data.get("coords"),
+        }
 
 
 class ImportSummarySerializer(serializers.Serializer):

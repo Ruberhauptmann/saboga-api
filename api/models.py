@@ -183,6 +183,10 @@ class HeterogeneousGraphData(BaseModel):
     nodes = models.JSONField()
     edges = models.JSONField()
     meta = models.JSONField(default=dict)
+    # node2vec vectors + 2D taste-map coords, nullable: snapshots built
+    # before embeddings existed (or where computation failed) fall back
+    # to IDF-weighted Jaccard similarity.
+    embeddings = models.JSONField(null=True, blank=True)
 
     class Meta:
         db_table = "heterogeneous_graph"

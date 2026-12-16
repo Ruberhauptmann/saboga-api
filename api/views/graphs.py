@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 
 from .. import models, serializers
-from ..graphs import similarity
+from ..graphs import embeddings, similarity
 
 # Co-occurrence projections plus the derived ones (designer-style
 # similarity, category x mechanic bipartite).
@@ -416,10 +416,12 @@ class GraphPathView(APIView):
 class GraphSimilarityView(APIView):
     """The most similar entities to one node, inside a stored graph.
 
-    On weighted projections similarity is cosine over edge-weight vectors
-    (entities that co-occur with the same partners at similar strengths);
-    on the heterogeneous game-attribute graph it is Jaccard over the
-    mechanic/category sets of two games — a "if you like this game" lookup.
+    On weighted projections similarity is cosine over lift vectors
+    (entities that co-occur with the same partners at similar rates,
+    relative to chance); on the heterogeneous game-attribute graph it is
+    node2vec cosine similarity when the snapshot carries embeddings,
+    falling back to IDF-weighted Jaccard over the mechanic/category sets
+    of two games — a "if you like this game" lookup.
     """
 
     @extend_schema(
@@ -467,7 +469,7 @@ class GraphSimilarityView(APIView):
                 return Response(
                     {"detail": "No heterogeneous graph built yet."}, status=404
                 )
-            metric = "jaccard"
+            vectors = (snapshot.embeddings or {}).get("vectors") or {}
             prefix = "game"
         else:
             snapshot = _latest_projection(graph_type)
@@ -476,7 +478,11 @@ class GraphSimilarityView(APIView):
                     {"detail": f"No '{graph_type}' graph built yet. Run build_graphs."},
                     status=404,
                 )
-            metric = "cosine"
+            # lift when the snapshot has it: co-occurrence relative to
+            # chance keeps ubiquitous entities from matching everything
+            weight_key = (
+                "lift" if snapshot.edges and "lift" in snapshot.edges[0] else "weight"  # ty: ignore[not-subscriptable]
+            )
             prefix = graph_type if graph_type in GRAPH_TYPES else None
 
         raw_bgg_id = request.query_params.get("bgg_id", "")
@@ -509,12 +515,45 @@ class GraphSimilarityView(APIView):
                 status=404,
             )
 
-        results = similarity.similar_nodes(
-            snapshot.edges,  # ty: ignore[invalid-argument-type]
-            center,
-            limit=limit,
-            metric=metric,
-        )
+        if graph_type == "heterogeneous" and center in vectors:  # ty: ignore[possibly-undefined]
+            # node2vec k-NN over games only (the space mixes games and
+            # attributes); shared_neighbors is still reported (0 when the
+            # games share no attribute directly but rank close anyway)
+            games = {
+                node["id"]
+                for node in snapshot.nodes  # ty: ignore[not-iterable]
+                if node.get("type") == "game"
+            }
+            results = embeddings.similar_nodes(
+                vectors, center, limit=limit, restrict=games  # ty: ignore[possibly-undefined]
+            )
+            adjacency = similarity.adjacency_for_snapshot(snapshot)
+            center_neighbors = set(adjacency.get(center, {}))
+            for result in results:
+                result["shared_neighbors"] = len(
+                    center_neighbors & set(adjacency.get(result["node_id"], {}))
+                )
+            metric = "embedding"
+        else:
+            if graph_type == "heterogeneous":
+                adjacency = similarity.adjacency_for_snapshot(snapshot)
+                n_documents = sum(
+                    1 for node in snapshot.nodes if node.get("type") == "game"  # ty: ignore[not-iterable]
+                )
+                metric = "idf_jaccard"
+            else:
+                adjacency = similarity.adjacency_for_snapshot(
+                    snapshot, weight_key  # ty: ignore[possibly-undefined]
+                )
+                n_documents = None
+                metric = "cosine"
+            results = similarity.similar_nodes(
+                adjacency,
+                center,
+                limit=limit,
+                metric="jaccard" if graph_type == "heterogeneous" else "cosine",
+                n_documents=n_documents,
+            )
         return Response(
             serializers.GraphSimilaritySerializer(
                 {

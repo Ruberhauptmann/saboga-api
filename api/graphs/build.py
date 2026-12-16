@@ -4,7 +4,7 @@ from django.db import models as dj_models
 from django.utils import timezone
 
 from api import models
-from api.graphs import analysis, cooccurrence
+from api.graphs import analysis, cooccurrence, embeddings
 from api.logger import configure_logger
 
 logger = configure_logger()
@@ -167,6 +167,17 @@ def build_heterogeneous(
     allowed = {node["id"] for node in nodes}
     edges = [edge for edge in edges if edge["target"] in allowed]
 
+    # Node2vec vectors + 2D taste-map coords. Expensive, so it runs at
+    # build time only; on failure the snapshot ships without embeddings
+    # and similarity falls back to IDF-weighted Jaccard.
+    embedding_data: dict | None = None
+    try:
+        embedding_data = embeddings.snapshot_embeddings(
+            embeddings.build_bipartite(edges)
+        )
+    except Exception:
+        logger.exception("Node2vec embedding failed; snapshot falls back to Jaccard")
+
     snapshot = models.HeterogeneousGraphData.objects.create(
         created_at=timezone.now(),
         nodes=nodes,
@@ -176,11 +187,13 @@ def build_heterogeneous(
             "edge_count": len(edges),
             "min_entity_games": min_weight,
         },
+        embeddings=embedding_data,
     )
     logger.info(
-        "Built heterogeneous graph: %d nodes, %d edges",
+        "Built heterogeneous graph: %d nodes, %d edges%s",
         len(nodes),
         len(edges),
+        " (with embeddings)" if embedding_data else " (no embeddings)",
     )
     return snapshot
 
