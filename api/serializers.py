@@ -287,9 +287,16 @@ class GraphNodeSerializer(serializers.Serializer):
     degree = serializers.IntegerField(required=False)
     weighted_degree = serializers.IntegerField(required=False)
     is_bridge = serializers.BooleanField(required=False)
+    overlap_communities = serializers.ListField(
+        child=serializers.IntegerField(), required=False
+    )
     game_count = serializers.IntegerField(required=False, allow_null=True)
     avg_rating = serializers.FloatField(required=False, allow_null=True)
     avg_rank = serializers.FloatField(required=False, allow_null=True)
+    # heterogeneous graph game nodes
+    bgg_rank = serializers.IntegerField(required=False, allow_null=True)
+    bgg_average_rating = serializers.FloatField(required=False, allow_null=True)
+    year_published = serializers.IntegerField(required=False, allow_null=True)
 
 
 class GraphEdgeSerializer(serializers.Serializer):
@@ -332,6 +339,18 @@ class GraphPathSerializer(serializers.Serializer):
     target = serializers.CharField()
     distance = serializers.IntegerField()
     path = GraphNodeSerializer(many=True)
+
+
+class SimilarNodeSerializer(GraphNodeSerializer):
+    similarity = serializers.FloatField()
+    shared_neighbors = serializers.IntegerField()
+
+
+class GraphSimilaritySerializer(serializers.Serializer):
+    graph_type = serializers.CharField()
+    source = GraphNodeSerializer()
+    results = SimilarNodeSerializer(many=True)
+    meta = serializers.JSONField()
 
 
 class HubSerializer(serializers.Serializer):
