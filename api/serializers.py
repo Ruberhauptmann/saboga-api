@@ -287,9 +287,16 @@ class GraphNodeSerializer(serializers.Serializer):
     degree = serializers.IntegerField(required=False)
     weighted_degree = serializers.IntegerField(required=False)
     is_bridge = serializers.BooleanField(required=False)
+    overlap_communities = serializers.ListField(
+        child=serializers.IntegerField(), required=False
+    )
     game_count = serializers.IntegerField(required=False, allow_null=True)
     avg_rating = serializers.FloatField(required=False, allow_null=True)
     avg_rank = serializers.FloatField(required=False, allow_null=True)
+    # heterogeneous graph game nodes
+    bgg_rank = serializers.IntegerField(required=False, allow_null=True)
+    bgg_average_rating = serializers.FloatField(required=False, allow_null=True)
+    year_published = serializers.IntegerField(required=False, allow_null=True)
 
 
 class GraphEdgeSerializer(serializers.Serializer):
@@ -334,6 +341,18 @@ class GraphPathSerializer(serializers.Serializer):
     path = GraphNodeSerializer(many=True)
 
 
+class SimilarNodeSerializer(GraphNodeSerializer):
+    similarity = serializers.FloatField()
+    shared_neighbors = serializers.IntegerField()
+
+
+class GraphSimilaritySerializer(serializers.Serializer):
+    graph_type = serializers.CharField()
+    source = GraphNodeSerializer()
+    results = SimilarNodeSerializer(many=True)
+    meta = serializers.JSONField()
+
+
 class HubSerializer(serializers.Serializer):
     node_id = serializers.CharField()
     label = serializers.CharField()
@@ -367,6 +386,10 @@ class GraphDetailSerializer(serializers.ModelSerializer):
 
 
 class HeterogeneousGraphSerializer(serializers.ModelSerializer):
+    # Only the 2D taste-map coordinates ship here; the full 64-dim
+    # vectors stay on the snapshot for the similarity endpoint.
+    embeddings = serializers.SerializerMethodField()
+
     class Meta:
         model = models.HeterogeneousGraphData
         fields: ClassVar[list[str]] = [
@@ -375,7 +398,18 @@ class HeterogeneousGraphSerializer(serializers.ModelSerializer):
             "nodes",
             "edges",
             "meta",
+            "embeddings",
         ]
+
+    def get_embeddings(self, obj) -> dict | None:
+        data = obj.embeddings
+        if not data:
+            return None
+        return {
+            "method": data.get("method"),
+            "dimensions": data.get("dimensions"),
+            "coords": data.get("coords"),
+        }
 
 
 class ImportSummarySerializer(serializers.Serializer):

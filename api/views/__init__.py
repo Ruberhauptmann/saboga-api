@@ -8,6 +8,7 @@ from .graphs import (
     GraphEgoView,
     GraphListView,
     GraphPathView,
+    GraphSimilarityView,
 )
 from .import_ranks import BggRanksImportView
 from .mechanic import MechanicViewSet
@@ -25,6 +26,7 @@ __all__ = [
     "GraphEgoView",
     "GraphListView",
     "GraphPathView",
+    "GraphSimilarityView",
     "MechanicViewSet",
     "SearchView",
     "StatsView",

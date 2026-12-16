@@ -15,6 +15,7 @@ from .views import (
     GraphEgoView,
     GraphListView,
     GraphPathView,
+    GraphSimilarityView,
     MechanicViewSet,
     SearchView,
     StatsView,
@@ -28,6 +29,7 @@ class SabogaAPIRootView(routers.APIRootView):
         "search": "global-search",
         "stats": "global-stats",
         "graphs": "graph-list",
+        "similar": "graph-similar",
         "boardgames-import": "bgg-ranks-import",
     }
 
@@ -73,6 +75,11 @@ urlpatterns = [
         name="graph-community",
     ),
     path("graphs/<str:graph_type>/path/", GraphPathView.as_view(), name="graph-path"),
+    path(
+        "graphs/<str:graph_type>/similar/",
+        GraphSimilarityView.as_view(),
+        name="graph-similar",
+    ),
     path("graphs/<str:graph_type>/ego/", GraphEgoView.as_view(), name="graph-ego"),
     path("graphs/<str:graph_type>/", GraphDetailView.as_view(), name="graph-detail"),
 ]
