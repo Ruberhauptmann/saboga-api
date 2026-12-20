@@ -74,6 +74,7 @@ services:
     env_file:
       - .env
     networks:
+      - saboga-reverse-proxy
       - saboga-api
     profiles:
       - manage
