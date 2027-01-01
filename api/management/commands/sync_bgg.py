@@ -23,8 +23,7 @@ logger = configure_logger()
 
 class Command(BaseCommand):
     help = (
-        "Sync rank/rating data from the BGG XML API2 "
-        "and record RankHistory snapshots"
+        "Sync rank/rating data from the BGG XML API2 and record RankHistory snapshots"
     )
 
     def add_arguments(self, parser):
@@ -83,9 +82,7 @@ class Command(BaseCommand):
                 for part in options["bgg_ids"].split(",")
                 if part.strip().isdigit()
             ]
-            result = bgg_xml.sync_batch(
-                ids, record_history=record_history
-            )
+            result = bgg_xml.sync_batch(ids, record_history=record_history)
         else:
             if options["discover"]:
                 discovered = bgg_xml.discover_new(

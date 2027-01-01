@@ -103,9 +103,7 @@ class Command(BaseCommand):
             if meta.get("isolates_removed"):
                 notes.append(f"{meta['isolates_removed']} isolates removed")
             if meta.get("truncated"):
-                notes.append(
-                    f"truncated from {meta['nodes_before_truncation']} nodes"
-                )
+                notes.append(f"truncated from {meta['nodes_before_truncation']} nodes")
             if notes:
                 summary += f" ({'; '.join(notes)})"
             self.stdout.write(summary)

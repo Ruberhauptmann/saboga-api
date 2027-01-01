@@ -127,9 +127,7 @@ def fetch_thing(ids: list[int]) -> ET.Element:
                 _sleep_backoff(number_of_tries, f"HTTP {response.status_code}")
                 continue
             if response.status_code == 401:
-                raise BggApiError(
-                    "BGG API rejected the key (401). Check BGG_API_KEY."
-                )
+                raise BggApiError("BGG API rejected the key (401). Check BGG_API_KEY.")
             response.raise_for_status()
             return ET.fromstring(response.content)
         except (
@@ -179,9 +177,7 @@ def parse_game(item: ET.Element) -> GameData:
     rank = _map_to(int, rank_element.get("value")) if rank_element is not None else None
 
     name_element = item.find("name[@type='primary']") or item.find("name")
-    name = (
-        _map_to(str, name_element.get("value")) if name_element is not None else None
-    )
+    name = _map_to(str, name_element.get("value")) if name_element is not None else None
 
     description_element = item.find("description")
     description = (
@@ -259,9 +255,7 @@ def _make_thumbnail(content: bytes, size: int = 128) -> bytes | None:
         return None
 
 
-def _sync_image(
-    boardgame: models.Boardgame, data: GameData, *, refresh: bool
-) -> None:
+def _sync_image(boardgame: models.Boardgame, data: GameData, *, refresh: bool) -> None:
     """Download the game image and generate its thumbnail if missing."""
     url = data.image_url or data.thumbnail_url
     if not url or (boardgame.image and not refresh):
@@ -377,9 +371,7 @@ def discover_new(
     touches ids of non-boardgame items; those are simply not returned by the
     type-filtered thing request.
     """
-    max_id = (
-        models.Boardgame.objects.aggregate(Max("bgg_id"))["bgg_id__max"] or 0
-    )
+    max_id = models.Boardgame.objects.aggregate(Max("bgg_id"))["bgg_id__max"] or 0
     ids = list(range(max_id + 1, max_id + stride + 1))
     logger.info("Discovery sweep: ids %s..%s", ids[0], ids[-1])
     total = SyncResult()

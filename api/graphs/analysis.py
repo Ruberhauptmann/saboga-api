@@ -45,9 +45,7 @@ def _leiden_partition(graph: nx.Graph) -> list[set[str]]:
             continue
         subgraph = graph.subgraph(component)
         partition.extend(
-            nx.community.leiden_communities(
-                subgraph, weight="weight", seed=RANDOM_SEED
-            )
+            nx.community.leiden_communities(subgraph, weight="weight", seed=RANDOM_SEED)
         )
     return partition
 

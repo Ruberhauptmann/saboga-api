@@ -95,9 +95,11 @@ def _m2m_columns(relation_field: str) -> tuple[str, str, str]:
         for field in through._meta.fields  # noqa: SLF001
         if field.is_relation
     }
-    return table, columns["Boardgame"], columns[
-        next(name for name in columns if name != "Boardgame")
-    ]
+    return (
+        table,
+        columns["Boardgame"],
+        columns[next(name for name in columns if name != "Boardgame")],
+    )
 
 
 def designer_style_pairs(min_shared: int = 3) -> Counter[tuple[int, int]]:
@@ -220,9 +222,7 @@ def build_cooccurrence(
         _add_entity_node(graph, relation, bgg_id, row)
 
     # the through table references taxonomy PKs; translate them to bgg_ids
-    pk_to_bgg = dict(
-        RELATION_MODELS[relation].objects.values_list("id", "bgg_id")
-    )
+    pk_to_bgg = dict(RELATION_MODELS[relation].objects.values_list("id", "bgg_id"))
     for (source_pk, target_pk), weight in shared_game_pairs(relation).items():
         if weight < min_weight:
             continue
@@ -277,9 +277,7 @@ def build_cross_cooccurrence(
             _add_entity_node(graph, relation, bgg_id, row)
 
     pk_to_bgg = {
-        relation: dict(
-            RELATION_MODELS[relation].objects.values_list("id", "bgg_id")
-        )
+        relation: dict(RELATION_MODELS[relation].objects.values_list("id", "bgg_id"))
         for relation in (rel_a, rel_b)
     }
     for (source_pk, target_pk), weight in shared_game_pairs_cross(rel_a, rel_b).items():

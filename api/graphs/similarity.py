@@ -93,9 +93,10 @@ def _cosine_scores(
     return {
         candidate: score / (norm * candidate_norm)
         for candidate, score in scores.items()
-        if (candidate_norm := sum(
-            w * w for w in adjacency.get(candidate, {}).values()
-        ) ** 0.5)
+        if (
+            candidate_norm := sum(w * w for w in adjacency.get(candidate, {}).values())
+            ** 0.5
+        )
     }
 
 

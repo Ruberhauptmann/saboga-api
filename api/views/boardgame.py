@@ -73,9 +73,7 @@ class BoardgameViewSet(viewsets.ReadOnlyModelViewSet):
         if raw_limit and raw_limit.isdigit():
             snapshots = snapshots[: int(raw_limit)]
         snapshots = list(reversed(snapshots))
-        return Response(
-            serializers.RankSnapshotSerializer(snapshots, many=True).data
-        )
+        return Response(serializers.RankSnapshotSerializer(snapshots, many=True).data)
 
     @extend_schema(
         parameters=[
@@ -84,8 +82,7 @@ class BoardgameViewSet(viewsets.ReadOnlyModelViewSet):
                 "in": "query",
                 "schema": {"type": "string", "examples": ["7", "7d", "30d"]},
                 "description": (
-                    "How many days back to look for the baseline snapshot "
-                    "(default: 7)"
+                    "How many days back to look for the baseline snapshot (default: 7)"
                 ),
             }
         ],
@@ -111,12 +108,9 @@ class BoardgameViewSet(viewsets.ReadOnlyModelViewSet):
         if latest_date is None:
             return Response(response_data)
 
-        baseline_date = (
-            models.RankHistory.objects.filter(
-                date__lte=latest_date - timedelta(days=window_days)
-            )
-            .aggregate(Max("date"))["date__max"]
-        )
+        baseline_date = models.RankHistory.objects.filter(
+            date__lte=latest_date - timedelta(days=window_days)
+        ).aggregate(Max("date"))["date__max"]
         response_data["baseline_date"] = baseline_date
         if baseline_date is None:
             return Response(response_data)
