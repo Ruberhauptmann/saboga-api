@@ -1,6 +1,6 @@
 # 0011 — Test database: in-memory SQLite by default, docker Postgres via `SABOGA_TEST_DB`
 
-- **Status:** Accepted
+- **Status:** Superseded by [0012](0012-django-test-framework.md) (runner mechanism); the `SABOGA_TEST_DB` convention carries over
 - **Date:** 2027-01-01
 
 ## Context
@@ -22,18 +22,7 @@ database name, never the seeded `saboga` dev database.
 
 ## Consequences
 
-- Host runs (`just test`, `just qa`) need neither docker nor Postgres.
-- Docker-environment runs from the `saboga-manage` container (create the
-  scratch DB first with `docker exec saboga-database su postgres -c "psql -c
-  'CREATE DATABASE saboga_pytest'"`, drop it after):
-
-  ```bash
-  docker compose -f api-testing/docker-compose.yml --profile manage run --rm -w /app \
-    -v "$PWD/api:/app/api" -v "$PWD/tests:/app/tests" \
-    -e SABOGA_TEST_DB=saboga_pytest \
-    saboga-manage uv run --with pytest python -m pytest tests/ --import-mode importlib -q
-  ```
-
-  A `just test-docker` recipe wrapping this is the documented follow-up.
-- Per-test cleanup is manual (delete rows in an autouse fixture) until pytest-django
-  is adopted; adopting it later supersedes this ADR rather than contradicting it.
+- Host runs need neither docker nor Postgres.
+- The concrete docker-environment command moved to ADR 0012 (Django's test
+  runner creates/drops the test database itself, so no scratch DB is needed).
+- Per-test cleanup is handled by `TestCase` transactions (ADR 0012).

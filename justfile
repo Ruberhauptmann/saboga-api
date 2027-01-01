@@ -7,8 +7,9 @@ help:
 qa *args: lint format type (test args)
 
 test *args:
-    uv run pytest tests/ --import-mode importlib --cov api --cov-report xml --junitxml=report.xml "$@"
+    uv run coverage run --source=api manage.py test tests --settings=saboga_project.settings_test {{args}}
     uv run coverage report -m
+    uv run coverage xml
 
 
 lint:
