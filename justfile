@@ -4,7 +4,7 @@ set positional-arguments
 help:
     @just -l
 
-qa *args: lint type (test args)
+qa *args: lint format type (test args)
 
 test *args:
     uv run pytest tests/ --import-mode importlib --cov api --cov-report xml --junitxml=report.xml "$@"

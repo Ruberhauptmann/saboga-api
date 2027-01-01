@@ -9,9 +9,10 @@ from django.db.models import (
     QuerySet,
     Subquery,
 )
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiExample, OpenApiParameter, extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from .. import models
@@ -25,6 +26,7 @@ MAX_WINDOW_DAYS = 365
 
 
 class BoardgameViewSet(viewsets.ReadOnlyModelViewSet):
+    request: Request
     lookup_field = "bgg_id"
 
     def get_queryset(self) -> QuerySet:
@@ -55,12 +57,12 @@ class BoardgameViewSet(viewsets.ReadOnlyModelViewSet):
 
     @extend_schema(
         parameters=[
-            {
-                "name": "limit",
-                "in": "query",
-                "schema": {"type": "integer"},
-                "description": "Return only the most recent N snapshots",
-            }
+            OpenApiParameter(
+                name="limit",
+                type=int,
+                location=OpenApiParameter.QUERY,
+                description="Return only the most recent N snapshots",
+            )
         ],
         responses=serializers.RankSnapshotSerializer(many=True),
     )
@@ -73,21 +75,23 @@ class BoardgameViewSet(viewsets.ReadOnlyModelViewSet):
         if raw_limit and raw_limit.isdigit():
             snapshots = snapshots[: int(raw_limit)]
         snapshots = list(reversed(snapshots))
-        return Response(
-            serializers.RankSnapshotSerializer(snapshots, many=True).data
-        )
+        return Response(serializers.RankSnapshotSerializer(snapshots, many=True).data)
 
     @extend_schema(
         parameters=[
-            {
-                "name": "window",
-                "in": "query",
-                "schema": {"type": "string", "examples": ["7", "7d", "30d"]},
-                "description": (
-                    "How many days back to look for the baseline snapshot "
-                    "(default: 7)"
+            OpenApiParameter(
+                name="window",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description=(
+                    "How many days back to look for the baseline snapshot (default: 7)"
                 ),
-            }
+                examples=[
+                    OpenApiExample("7", value="7"),
+                    OpenApiExample("7d", value="7d"),
+                    OpenApiExample("30d", value="30d"),
+                ],
+            )
         ],
         responses=serializers.MoversResponseSerializer,
     )
@@ -111,12 +115,9 @@ class BoardgameViewSet(viewsets.ReadOnlyModelViewSet):
         if latest_date is None:
             return Response(response_data)
 
-        baseline_date = (
-            models.RankHistory.objects.filter(
-                date__lte=latest_date - timedelta(days=window_days)
-            )
-            .aggregate(Max("date"))["date__max"]
-        )
+        baseline_date = models.RankHistory.objects.filter(
+            date__lte=latest_date - timedelta(days=window_days)
+        ).aggregate(Max("date"))["date__max"]
         response_data["baseline_date"] = baseline_date
         if baseline_date is None:
             return Response(response_data)

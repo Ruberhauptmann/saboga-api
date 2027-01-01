@@ -1,5 +1,6 @@
 from django.db.models import Count, Model, QuerySet
 from rest_framework import viewsets
+from rest_framework.request import Request
 
 from .. import serializers
 from .filters import apply_entity_filters, apply_ordering
@@ -8,6 +9,7 @@ from .filters import apply_entity_filters, apply_ordering
 class TaxonomyViewSet(viewsets.ReadOnlyModelViewSet):
     """Shared list/retrieve behaviour for Category, Designer, Family, Mechanic."""
 
+    request: Request
     lookup_field = "bgg_id"
     model: type[Model]
     list_serializer_class: type = serializers.CategoryListSerializer

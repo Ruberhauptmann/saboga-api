@@ -22,9 +22,20 @@ carries vectors.
 
 import math
 from collections import OrderedDict
+from dataclasses import dataclass
 
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 50
+
+
+@dataclass(frozen=True)
+class SimilarityOptions:
+    """Knobs for :func:`similar_nodes`: result limit, metric, IDF document count."""
+
+    limit: int = DEFAULT_LIMIT
+    metric: str = "cosine"
+    n_documents: int | None = None
+
 
 # Snapshots are immutable once created (a rebuild writes a new row), so
 # the (model, pk, weight_key) tuple is a stable cache key. The cache is
@@ -82,9 +93,10 @@ def _cosine_scores(
     return {
         candidate: score / (norm * candidate_norm)
         for candidate, score in scores.items()
-        if (candidate_norm := sum(
-            w * w for w in adjacency.get(candidate, {}).values()
-        ) ** 0.5)
+        if (
+            candidate_norm := sum(w * w for w in adjacency.get(candidate, {}).values())
+            ** 0.5
+        )
     }
 
 
@@ -150,31 +162,28 @@ def _idf_jaccard_scores(
 def similar_nodes(
     adjacency: dict[str, dict[str, float]],
     node_id: str,
-    *,
-    limit: int = DEFAULT_LIMIT,
-    metric: str = "cosine",
-    n_documents: int | None = None,
+    options: SimilarityOptions,
 ) -> list[dict]:
     """Ranked most-similar nodes to ``node_id`` from a prebuilt adjacency.
 
     Pass ``adjacency_for_snapshot(...)`` (or :func:`_adjacency` on raw
-    edges). ``metric`` is ``"cosine"`` on weighted projections or
-    ``"jaccard"`` on the bipartite graph; with ``n_documents`` set the
-    Jaccard is IDF-weighted. Returns ``{"node_id", "similarity",
+    edges). ``options.metric`` is ``"cosine"`` on weighted projections or
+    ``"jaccard"`` on the bipartite graph; with ``options.n_documents`` set
+    the Jaccard is IDF-weighted. Returns ``{"node_id", "similarity",
     "shared_neighbors"}`` dicts, best first, excluding ``node_id``.
     """
     if node_id not in adjacency:
         return []
-    if metric == "jaccard":
+    if options.metric == "jaccard":
         scores = (
-            _idf_jaccard_scores(adjacency, node_id, n_documents)
-            if n_documents
+            _idf_jaccard_scores(adjacency, node_id, options.n_documents)
+            if options.n_documents
             else _jaccard_scores(adjacency, node_id)
         )
     else:
         scores = _cosine_scores(adjacency, node_id)
     source_neighbors = set(adjacency[node_id])
-    ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]
+    ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[: options.limit]
     return [
         {
             "node_id": candidate,

@@ -9,15 +9,22 @@ import csv
 import io
 import zipfile
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
 
 from django.db import transaction
+
+if TYPE_CHECKING:
+    from django.db.models import CharField
 
 from api import models
 from api.logger import configure_logger
 
 logger = configure_logger()
 
-NAME_MAX_LENGTH = models.Boardgame._meta.get_field("name").max_length  # noqa: SLF001
+NAME_MAX_LENGTH = cast(
+    "CharField",
+    models.Boardgame._meta.get_field("name"),  # noqa: SLF001
+).max_length
 BATCH_SIZE = 1000
 
 # The endpoint is unauthenticated, so it must refuse anything that is not
@@ -65,8 +72,8 @@ COLUMN_ALIASES = {
 }
 
 
-def parse_bgg_ranks_zip(data: bytes, include_unranked: bool = False) -> ParseResult:
-    """Extract and parse the ranks CSV from the uploaded zip archive."""
+def _open_ranks_csv(data: bytes) -> tuple[zipfile.ZipFile, str]:
+    """Open the upload and locate the ranks CSV member, or raise BggZipError."""
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as exc:
@@ -82,7 +89,13 @@ def parse_bgg_ranks_zip(data: bytes, include_unranked: bool = False) -> ParseRes
             f"(expected a CSV named like '{DUMP_CSV_MARKER}*.csv', "
             f"found {csv_members or 'no CSVs'})."
         )
+    return archive, csv_name
 
+
+def _read_rank_rows(
+    archive: zipfile.ZipFile, csv_name: str, include_unranked: bool
+) -> ParseResult:
+    """Parse the CSV rows, validating the header; last row per bgg_id wins."""
     rows: list[RanksRow] = []
     total = skipped_unranked = skipped_malformed = duplicate_rows = 0
     with archive.open(csv_name) as raw:
@@ -119,33 +132,46 @@ def parse_bgg_ranks_zip(data: bytes, include_unranked: bool = False) -> ParseRes
             by_id[parsed.bgg_id] = parsed
         rows = list(by_id.values())
 
-    if len(rows) < MIN_VALID_ROWS:
-        raise BggZipError(
-            f"Only {len(rows)} usable rows in {csv_name} — a real BGG ranks "
-            f"dump contains tens of thousands. Upload refused."
-        )
-    if total and skipped_malformed / total > MAX_MALFORMED_RATIO:
-        raise BggZipError(
-            f"{skipped_malformed} of {total} rows in {csv_name} are malformed — "
-            f"this does not look like a BGG ranks dump. Upload refused."
-        )
-
-    logger.info(
-        "Parsed %s rows from %s (%d unranked, %d malformed, %d duplicate skipped)",
-        len(rows),
-        csv_name,
-        skipped_unranked,
-        skipped_malformed,
-        duplicate_rows,
-    )
     return ParseResult(
         rows, total, skipped_unranked, skipped_malformed, duplicate_rows, csv_name
     )
 
 
+def parse_bgg_ranks_zip(data: bytes, include_unranked: bool = False) -> ParseResult:
+    """Extract and parse the ranks CSV from the uploaded zip archive."""
+    archive, csv_name = _open_ranks_csv(data)
+    result = _read_rank_rows(archive, csv_name, include_unranked)
+
+    if len(result.rows) < MIN_VALID_ROWS:
+        raise BggZipError(
+            f"Only {len(result.rows)} usable rows in {csv_name} — a real BGG ranks "
+            f"dump contains tens of thousands. Upload refused."
+        )
+    if result.total_rows and (
+        result.skipped_malformed / result.total_rows > MAX_MALFORMED_RATIO
+    ):
+        raise BggZipError(
+            f"{result.skipped_malformed} of {result.total_rows} rows in {csv_name} "
+            f"are malformed — this does not look like a BGG ranks dump. "
+            "Upload refused."
+        )
+
+    logger.info(
+        "Parsed %s rows from %s (%d unranked, %d malformed, %d duplicate skipped)",
+        len(result.rows),
+        csv_name,
+        result.skipped_unranked,
+        result.skipped_malformed,
+        result.duplicate_rows,
+    )
+    return result
+
+
 def _parse_row(record: dict[str, str], columns: dict[str, str]) -> RanksRow | None:
     def get(canonical: str) -> str | None:
         header = next((h for h, c in columns.items() if c == canonical), None)
+        if header is None:
+            return None
         value = record.get(header)
         if value is None or not value.strip():
             return None

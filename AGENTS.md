@@ -91,12 +91,12 @@ or branches, use the `slop-audit` skill.
 
 ## Language: Python
 
-Overridden from the python template: commands run through `just`, type-checking
-uses `ty` (not mypy), and there is no test suite yet.
+Overridden from the python template: commands run through `just` and
+type-checking uses `ty` (not mypy).
 
 Commands:
 
-- QA gate: `just qa` (lint + format + type + test); individual recipes: `just -l`
+- QA gate: `just qa` (lint + format + type + test); tests alone: `just test`
 - Migrations: `just django-makemigrations`
 - Local stack: `make dev` (docker compose: Traefik + Postgres + API)
 
@@ -132,10 +132,10 @@ data for ranked games plus co-occurrence graphs. ADRs live in `docs/adr/`.
 
 ### Testing philosophy
 
-- No automated tests yet; `just qa` fails at the test step — do not fake it.
-  The first test added defines the layout (`tests/`, pytest, uv run).
+- pytest in `tests/` (Django bootstrapped in `conftest.py`, importlib mode,
+  coverage over `api/`); the suite runs inside `just qa`.
 - TDD scope: every new endpoint and every bug fix starts with a failing
-  test as soon as a suite exists; `sync_bgg` parsing changes always get one.
+  test; `sync_bgg` parsing changes always get one.
 
 ### Git conventions
 

@@ -95,9 +95,11 @@ def _m2m_columns(relation_field: str) -> tuple[str, str, str]:
         for field in through._meta.fields  # noqa: SLF001
         if field.is_relation
     }
-    return table, columns["Boardgame"], columns[
-        next(name for name in columns if name != "Boardgame")
-    ]
+    return (
+        table,
+        columns["Boardgame"],
+        columns[next(name for name in columns if name != "Boardgame")],
+    )
 
 
 def designer_style_pairs(min_shared: int = 3) -> Counter[tuple[int, int]]:
@@ -154,6 +156,37 @@ def _apply_lift(graph: nx.Graph, total_games: int) -> None:
         attrs["lift"] = round(attrs["weight"] * total_games / (count_a * count_b), 3)
 
 
+def _add_entity_node(graph: nx.Graph, relation: str, bgg_id: int, row: dict) -> None:
+    """Add one taxonomy entity as a graph node with its stats."""
+    graph.add_node(
+        f"{relation}-{bgg_id}",
+        label=row["name"],
+        bgg_id=bgg_id,
+        game_count=row["game_count"],
+        avg_rating=round(row["avg_rating"], 3) if row["avg_rating"] else None,
+        avg_rank=round(row["avg_rank"], 1) if row["avg_rank"] else None,
+    )
+
+
+def _prune_graph(graph: nx.Graph, max_nodes: int | None, info: dict) -> None:
+    """Drop isolates, then cap the node count keeping the most connected."""
+    isolates = list(nx.isolates(graph))
+    graph.remove_nodes_from(isolates)
+    info["isolates_removed"] = len(isolates)
+
+    if max_nodes is not None and graph.number_of_nodes() > max_nodes:
+        info["nodes_before_truncation"] = graph.number_of_nodes()
+        ranked = sorted(
+            graph.nodes,
+            key=lambda node: (
+                -graph.degree(node),
+                -graph.nodes[node].get("game_count", 0),
+            ),
+        )
+        graph.remove_nodes_from(ranked[max_nodes:])
+        info["truncated"] = True
+
+
 def build_cooccurrence(
     relation: str,
     min_weight: int = DEFAULT_MIN_WEIGHT,
@@ -186,19 +219,10 @@ def build_cooccurrence(
 
     graph = nx.Graph()
     for bgg_id, row in stats.items():
-        graph.add_node(
-            f"{relation}-{bgg_id}",
-            label=row["name"],
-            bgg_id=bgg_id,
-            game_count=row["game_count"],
-            avg_rating=round(row["avg_rating"], 3) if row["avg_rating"] else None,
-            avg_rank=round(row["avg_rank"], 1) if row["avg_rank"] else None,
-        )
+        _add_entity_node(graph, relation, bgg_id, row)
 
     # the through table references taxonomy PKs; translate them to bgg_ids
-    pk_to_bgg = dict(
-        RELATION_MODELS[relation].objects.values_list("id", "bgg_id")
-    )
+    pk_to_bgg = dict(RELATION_MODELS[relation].objects.values_list("id", "bgg_id"))
     for (source_pk, target_pk), weight in shared_game_pairs(relation).items():
         if weight < min_weight:
             continue
@@ -207,21 +231,7 @@ def build_cooccurrence(
         if source in graph and target in graph:
             graph.add_edge(source, target, weight=weight)
 
-    isolates = list(nx.isolates(graph))
-    graph.remove_nodes_from(isolates)
-    info["isolates_removed"] = len(isolates)
-
-    if max_nodes is not None and graph.number_of_nodes() > max_nodes:
-        info["nodes_before_truncation"] = graph.number_of_nodes()
-        ranked = sorted(
-            graph.nodes,
-            key=lambda node: (
-                -graph.degree(node),
-                -graph.nodes[node].get("game_count", 0),
-            ),
-        )
-        graph.remove_nodes_from(ranked[max_nodes:])
-        info["truncated"] = True
+    _prune_graph(graph, max_nodes, info)
 
     _apply_lift(graph, models.Boardgame.objects.count())
     return graph, info
@@ -240,20 +250,19 @@ def _entity_stats(relation: str) -> dict[int, dict]:
 
 
 def build_cross_cooccurrence(
-    rel_a: str,
-    rel_b: str,
     min_weight: int = 1,
     *,
     min_games: int | None = None,
     max_nodes: int | None = None,
 ) -> tuple[nx.Graph, dict]:
-    """Bipartite projection between two relations, e.g. category x mechanic.
+    """Build the category x mechanic bipartite projection.
 
     Node ids carry their relation prefix (``category-…`` / ``mechanic-…``);
     edge ``weight`` is the number of shared games and ``lift`` how surprising
     the pairing is. ``P(mechanic | category)`` is derivable client-side as
     ``weight / game_count(category node)``.
     """
+    rel_a, rel_b = "category", "mechanic"
     info: dict = {"min_weight": min_weight}
     graph = nx.Graph()
     for relation in (rel_a, rel_b):
@@ -265,19 +274,10 @@ def build_cross_cooccurrence(
                 info.setdefault("filtered_by_min_games", 0)
                 info["filtered_by_min_games"] += 1
                 continue
-            graph.add_node(
-                f"{relation}-{bgg_id}",
-                label=row["name"],
-                bgg_id=bgg_id,
-                game_count=row["game_count"],
-                avg_rating=round(row["avg_rating"], 3) if row["avg_rating"] else None,
-                avg_rank=round(row["avg_rank"], 1) if row["avg_rank"] else None,
-            )
+            _add_entity_node(graph, relation, bgg_id, row)
 
     pk_to_bgg = {
-        relation: dict(
-            RELATION_MODELS[relation].objects.values_list("id", "bgg_id")
-        )
+        relation: dict(RELATION_MODELS[relation].objects.values_list("id", "bgg_id"))
         for relation in (rel_a, rel_b)
     }
     for (source_pk, target_pk), weight in shared_game_pairs_cross(rel_a, rel_b).items():
@@ -288,21 +288,7 @@ def build_cross_cooccurrence(
         if source in graph and target in graph:
             graph.add_edge(source, target, weight=weight)
 
-    isolates = list(nx.isolates(graph))
-    graph.remove_nodes_from(isolates)
-    info["isolates_removed"] = len(isolates)
-
-    if max_nodes is not None and graph.number_of_nodes() > max_nodes:
-        info["nodes_before_truncation"] = graph.number_of_nodes()
-        ranked = sorted(
-            graph.nodes,
-            key=lambda node: (
-                -graph.degree(node),
-                -graph.nodes[node].get("game_count", 0),
-            ),
-        )
-        graph.remove_nodes_from(ranked[max_nodes:])
-        info["truncated"] = True
+    _prune_graph(graph, max_nodes, info)
 
     _apply_lift(graph, models.Boardgame.objects.count())
     return graph, info
@@ -330,14 +316,7 @@ def build_designer_style_graph(
             info.setdefault("filtered_by_min_games", 0)
             info["filtered_by_min_games"] += 1
             continue
-        graph.add_node(
-            f"designer-{bgg_id}",
-            label=row["name"],
-            bgg_id=bgg_id,
-            game_count=row["game_count"],
-            avg_rating=round(row["avg_rating"], 3) if row["avg_rating"] else None,
-            avg_rank=round(row["avg_rank"], 1) if row["avg_rank"] else None,
-        )
+        _add_entity_node(graph, "designer", bgg_id, row)
 
     pk_to_bgg = dict(models.Designer.objects.values_list("id", "bgg_id"))
     for (left_pk, right_pk), weight in designer_style_pairs(min_shared).items():
@@ -346,20 +325,6 @@ def build_designer_style_graph(
         if source in graph and target in graph:
             graph.add_edge(source, target, weight=weight)
 
-    isolates = list(nx.isolates(graph))
-    graph.remove_nodes_from(isolates)
-    info["isolates_removed"] = len(isolates)
-
-    if max_nodes is not None and graph.number_of_nodes() > max_nodes:
-        info["nodes_before_truncation"] = graph.number_of_nodes()
-        ranked = sorted(
-            graph.nodes,
-            key=lambda node: (
-                -graph.degree(node),
-                -graph.nodes[node].get("game_count", 0),
-            ),
-        )
-        graph.remove_nodes_from(ranked[max_nodes:])
-        info["truncated"] = True
+    _prune_graph(graph, max_nodes, info)
 
     return graph, info

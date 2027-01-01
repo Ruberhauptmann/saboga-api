@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('api', '0009_rankhistory'),
+        ("api", "0009_rankhistory"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='heterogeneousgraphdata',
-            name='embeddings',
+            model_name="heterogeneousgraphdata",
+            name="embeddings",
             field=models.JSONField(blank=True, null=True),
         ),
     ]

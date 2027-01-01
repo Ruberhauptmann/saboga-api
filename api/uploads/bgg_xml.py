@@ -93,6 +93,17 @@ class SyncResult:
         )
 
 
+@dataclass(frozen=True)
+class SyncOptions:
+    """Knobs for :func:`sync_all`, bundled into one options object."""
+
+    batch_size: int = DEFAULT_BATCH_SIZE
+    delay_seconds: float = DEFAULT_DELAY_SECONDS
+    limit: int | None = None
+    record_history: bool = True
+    refresh_images: bool = False
+
+
 def _sleep_backoff(number_of_tries: int, detail: str) -> None:
     waiting_seconds = 2**number_of_tries
     logger.warning("%s. Retrying after %s seconds", detail, waiting_seconds)
@@ -116,9 +127,7 @@ def fetch_thing(ids: list[int]) -> ET.Element:
                 _sleep_backoff(number_of_tries, f"HTTP {response.status_code}")
                 continue
             if response.status_code == 401:
-                raise BggApiError(
-                    "BGG API rejected the key (401). Check BGG_API_KEY."
-                )
+                raise BggApiError("BGG API rejected the key (401). Check BGG_API_KEY.")
             response.raise_for_status()
             return ET.fromstring(response.content)
         except (
@@ -168,9 +177,7 @@ def parse_game(item: ET.Element) -> GameData:
     rank = _map_to(int, rank_element.get("value")) if rank_element is not None else None
 
     name_element = item.find("name[@type='primary']") or item.find("name")
-    name = (
-        _map_to(str, name_element.get("value")) if name_element is not None else None
-    )
+    name = _map_to(str, name_element.get("value")) if name_element is not None else None
 
     description_element = item.find("description")
     description = (
@@ -248,9 +255,7 @@ def _make_thumbnail(content: bytes, size: int = 128) -> bytes | None:
         return None
 
 
-def _sync_image(
-    boardgame: models.Boardgame, data: GameData, *, refresh: bool
-) -> None:
+def _sync_image(boardgame: models.Boardgame, data: GameData, *, refresh: bool) -> None:
     """Download the game image and generate its thumbnail if missing."""
     url = data.image_url or data.thumbnail_url
     if not url or (boardgame.image and not refresh):
@@ -331,31 +336,26 @@ def sync_batch(
     return result
 
 
-def sync_all(
-    *,
-    batch_size: int = DEFAULT_BATCH_SIZE,
-    delay_seconds: float = DEFAULT_DELAY_SECONDS,
-    limit: int | None = None,
-    record_history: bool = True,
-    refresh_images: bool = False,
-) -> SyncResult:
+def sync_all(options: SyncOptions) -> SyncResult:
     """Refresh every known boardgame, best-ranked first."""
     queryset = models.Boardgame.objects.order_by(
         F("bgg_rank").asc(nulls_last=True), "bgg_id"
     ).values_list("bgg_id", flat=True)
-    if limit:
-        queryset = queryset[:limit]
+    if options.limit:
+        queryset = queryset[: options.limit]
 
     ids = list(queryset)
-    logger.info("Syncing %s boardgames in batches of %s", len(ids), batch_size)
+    logger.info("Syncing %s boardgames in batches of %s", len(ids), options.batch_size)
     total = SyncResult()
-    for start in range(0, len(ids), batch_size):
-        batch = ids[start : start + batch_size]
+    for start in range(0, len(ids), options.batch_size):
+        batch = ids[start : start + options.batch_size]
         total += sync_batch(
-            batch, record_history=record_history, refresh_images=refresh_images
+            batch,
+            record_history=options.record_history,
+            refresh_images=options.refresh_images,
         )
-        if start + batch_size < len(ids):
-            time.sleep(delay_seconds)
+        if start + options.batch_size < len(ids):
+            time.sleep(options.delay_seconds)
     return total
 
 
@@ -371,9 +371,7 @@ def discover_new(
     touches ids of non-boardgame items; those are simply not returned by the
     type-filtered thing request.
     """
-    max_id = (
-        models.Boardgame.objects.aggregate(Max("bgg_id"))["bgg_id__max"] or 0
-    )
+    max_id = models.Boardgame.objects.aggregate(Max("bgg_id"))["bgg_id__max"] or 0
     ids = list(range(max_id + 1, max_id + stride + 1))
     logger.info("Discovery sweep: ids %s..%s", ids[0], ids[-1])
     total = SyncResult()
