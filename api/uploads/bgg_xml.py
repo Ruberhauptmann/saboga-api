@@ -93,6 +93,17 @@ class SyncResult:
         )
 
 
+@dataclass(frozen=True)
+class SyncOptions:
+    """Knobs for :func:`sync_all`, bundled into one options object."""
+
+    batch_size: int = DEFAULT_BATCH_SIZE
+    delay_seconds: float = DEFAULT_DELAY_SECONDS
+    limit: int | None = None
+    record_history: bool = True
+    refresh_images: bool = False
+
+
 def _sleep_backoff(number_of_tries: int, detail: str) -> None:
     waiting_seconds = 2**number_of_tries
     logger.warning("%s. Retrying after %s seconds", detail, waiting_seconds)
@@ -331,31 +342,26 @@ def sync_batch(
     return result
 
 
-def sync_all(
-    *,
-    batch_size: int = DEFAULT_BATCH_SIZE,
-    delay_seconds: float = DEFAULT_DELAY_SECONDS,
-    limit: int | None = None,
-    record_history: bool = True,
-    refresh_images: bool = False,
-) -> SyncResult:
+def sync_all(options: SyncOptions) -> SyncResult:
     """Refresh every known boardgame, best-ranked first."""
     queryset = models.Boardgame.objects.order_by(
         F("bgg_rank").asc(nulls_last=True), "bgg_id"
     ).values_list("bgg_id", flat=True)
-    if limit:
-        queryset = queryset[:limit]
+    if options.limit:
+        queryset = queryset[: options.limit]
 
     ids = list(queryset)
-    logger.info("Syncing %s boardgames in batches of %s", len(ids), batch_size)
+    logger.info("Syncing %s boardgames in batches of %s", len(ids), options.batch_size)
     total = SyncResult()
-    for start in range(0, len(ids), batch_size):
-        batch = ids[start : start + batch_size]
+    for start in range(0, len(ids), options.batch_size):
+        batch = ids[start : start + options.batch_size]
         total += sync_batch(
-            batch, record_history=record_history, refresh_images=refresh_images
+            batch,
+            record_history=options.record_history,
+            refresh_images=options.refresh_images,
         )
-        if start + batch_size < len(ids):
-            time.sleep(delay_seconds)
+        if start + options.batch_size < len(ids):
+            time.sleep(options.delay_seconds)
     return total
 
 

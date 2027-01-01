@@ -98,11 +98,13 @@ class Command(BaseCommand):
                     f"{discovered.updated} updated"
                 )
             result = bgg_xml.sync_all(
-                batch_size=options["batch_size"],
-                delay_seconds=options["delay"],
-                limit=options["limit"],
-                record_history=record_history,
-                refresh_images=options["refresh_images"],
+                bgg_xml.SyncOptions(
+                    batch_size=options["batch_size"],
+                    delay_seconds=options["delay"],
+                    limit=options["limit"],
+                    record_history=record_history,
+                    refresh_images=options["refresh_images"],
+                )
             )
 
         self.stdout.write(

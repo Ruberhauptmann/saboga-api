@@ -43,8 +43,6 @@ def build_projection(
 
 
 def build_cross_projection(
-    rel_a: str = "category",
-    rel_b: str = "mechanic",
     min_weight: int = 1,
     *,
     min_games: int | None = None,
@@ -57,15 +55,15 @@ def build_cross_projection(
     category node's game_count.
     """
     graph, pruning = cooccurrence.build_cross_cooccurrence(
-        rel_a, rel_b, min_weight, min_games=min_games, max_nodes=max_nodes
+        min_weight, min_games=min_games, max_nodes=max_nodes
     )
     nodes, edges, meta = analysis.analyse(graph)
-    meta["relation"] = f"{rel_a}_{rel_b}"
-    meta["relations"] = [rel_a, rel_b]
+    meta["relation"] = "category_mechanic"
+    meta["relations"] = ["category", "mechanic"]
     meta.update(pruning)
 
     snapshot = models.ProjectedGraphData.objects.create(
-        graph_type=f"{rel_a}_{rel_b}",
+        graph_type="category_mechanic",
         created_at=timezone.now(),
         nodes=nodes,
         edges=edges,
@@ -113,15 +111,8 @@ def build_designer_style(
     return snapshot
 
 
-def build_heterogeneous(
-    min_weight: int = cooccurrence.DEFAULT_MIN_WEIGHT,
-) -> models.HeterogeneousGraphData:
-    """Build the bipartite game-attribute graph and store it.
-
-    Games connect to the mechanics and categories they use, restricted to
-    entities that occur in at least ``min_weight`` games so the stored graph
-    stays a manageable size.
-    """
+def _heterogeneous_nodes_edges() -> tuple[list[dict], list[dict]]:
+    """Game and attribute nodes plus has_mechanic/has_category edges."""
     nodes: list[dict] = []
     edges: list[dict] = []
     seen: set[str] = set()
@@ -157,6 +148,19 @@ def build_heterogeneous(
                 edges.append(
                     {"source": node_id, "target": entity_id, "type": edge_type}
                 )
+    return nodes, edges
+
+
+def build_heterogeneous(
+    min_weight: int = cooccurrence.DEFAULT_MIN_WEIGHT,
+) -> models.HeterogeneousGraphData:
+    """Build the bipartite game-attribute graph and store it.
+
+    Games connect to the mechanics and categories they use, restricted to
+    entities that occur in at least ``min_weight`` games so the stored graph
+    stays a manageable size.
+    """
+    nodes, edges = _heterogeneous_nodes_edges()
 
     entity_counts = _entity_game_counts()
     nodes = [
