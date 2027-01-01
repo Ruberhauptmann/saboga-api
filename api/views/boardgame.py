@@ -56,6 +56,27 @@ class BoardgameViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(serializer.data)
 
     @extend_schema(
+        description=(
+            "One random boardgame from the filtered queryset. Accepts the same "
+            "query parameters as the list endpoint (players, rating_gte, "
+            "categories, ...); 404 when no game matches."
+        ),
+        responses=serializers.BoardgameListSerializer,
+    )
+    @action(detail=False, methods=["get"])
+    def random(self, request):
+        """A random game from the filtered set, e.g. for picking a game night."""
+        game = self.get_queryset().order_by("?").first()
+        if game is None:
+            return Response(
+                {"detail": "No boardgame matches the given filters."}, status=404
+            )
+        serializer = serializers.BoardgameListSerializer(
+            game, context={"request": request}
+        )
+        return Response(serializer.data)
+
+    @extend_schema(
         parameters=[
             OpenApiParameter(
                 name="limit",
