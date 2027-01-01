@@ -21,7 +21,8 @@ Lightweight MADR-style: Title, Status, Date, Context, Decision, Consequences.
 | [0008](0008-observability-stack.md) | Prometheus, Grafana, Loki via django-prometheus | Accepted |
 | [0009](0009-cicd-ghcr-releases.md) | CI/CD: lint + type checks, GHCR image on GitHub releases | Accepted |
 | [0010](0010-tooling-uv-ruff-precommit.md) | Tooling: uv, ruff, ty, pre-commit, scriv changelogs | Accepted |
-| [0011](0011-test-database.md) | Test database: in-memory SQLite by default, docker Postgres via `SABOGA_TEST_DB` | Accepted |
+| [0011](0011-test-database.md) | Test database: in-memory SQLite by default, docker Postgres via `SABOGA_TEST_DB` | Superseded by 0012 |
+| [0012](0012-django-test-framework.md) | Run the suite with Django's own test framework (`manage.py test`) | Accepted |
 
 ## Known gaps (not yet ADRs)
 

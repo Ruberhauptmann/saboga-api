@@ -130,13 +130,12 @@ data for ranked games plus co-occurrence graphs. ADRs live in `docs/adr/`.
 
 ### Testing philosophy
 
-- pytest in `tests/` (Django bootstrapped in `conftest.py`, importlib mode,
-  coverage over `api/`); the suite runs inside `just qa`.
-- The suite has a database: in-memory SQLite by default; `SABOGA_TEST_DB=<name>`
-  runs it against the dockerized Postgres (scratch DB only, never the seeded
-  `saboga` dev DB — see ADR 0011 for the exact compose command).
-- TDD scope: every new endpoint and every bug fix starts with a failing
-  test; `sync_bgg` parsing changes always get one.
+- Django's own test framework: `just test` runs `manage.py test tests` with
+  `saboga_project/settings_test.py` (coverage over `api/`).
+- Test DB: in-memory SQLite by default; `SABOGA_TEST_DB=<name>` (e.g. from the
+  `saboga-manage` container) targets the dockerized Postgres — the test runner
+  creates/drops `test_<name>` (never the seeded `saboga` dev DB; ADR 0011).
+- TDD scope: every new endpoint and every bug fix starts with a failing test; `sync_bgg` changes always get one.
 
 ### Git conventions
 
