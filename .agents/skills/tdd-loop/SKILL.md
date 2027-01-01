@@ -41,6 +41,5 @@ Red-green-refactor, for changes that add or fix behavior. Not for refactors
   green.
 - **Spikes**: no tests while the approach is unsettled. Then either commit to
   it and loop, or delete the spike entirely.
-- **DB-backed endpoints**: the suite has a database (SQLite by default, docker
-  Postgres via `SABOGA_TEST_DB`) — see [db-tests.md](db-tests.md) before writing
-  fixtures.
+- **DB-backed endpoints**: how the suite gets its database (throwaway default
+  vs docker, cleanup fixtures) — see [db-tests.md](db-tests.md).

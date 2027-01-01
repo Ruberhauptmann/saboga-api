@@ -23,7 +23,17 @@ database name, never the seeded `saboga` dev database.
 ## Consequences
 
 - Host runs (`just test`, `just qa`) need neither docker nor Postgres.
-- Docker-environment runs are a longer compose command; a `just test-docker`
-  recipe is the documented follow-up.
+- Docker-environment runs from the `saboga-manage` container (create the
+  scratch DB first with `docker exec saboga-database su postgres -c "psql -c
+  'CREATE DATABASE saboga_pytest'"`, drop it after):
+
+  ```bash
+  docker compose -f api-testing/docker-compose.yml --profile manage run --rm -w /app \
+    -v "$PWD/api:/app/api" -v "$PWD/tests:/app/tests" \
+    -e SABOGA_TEST_DB=saboga_pytest \
+    saboga-manage uv run --with pytest python -m pytest tests/ --import-mode importlib -q
+  ```
+
+  A `just test-docker` recipe wrapping this is the documented follow-up.
 - Per-test cleanup is manual (delete rows in an autouse fixture) until pytest-django
   is adopted; adopting it later supersedes this ADR rather than contradicting it.
