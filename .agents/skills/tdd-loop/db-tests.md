@@ -1,20 +1,15 @@
-# DB-backed tests in this repo
+# DB-backed tests
 
-`tests/conftest.py` boots Django with a working database before any test runs:
+Check the project's AGENTS.md "Testing philosophy" for the concrete setup and
+commands. The pattern this harness composes into projects:
 
-- Default: in-memory SQLite, no docker needed. Run with `just test` / `just qa`.
-- Against the dockerized Postgres: set `SABOGA_TEST_DB=<scratch-db-name>` (never
-  the seeded `saboga` dev database), e.g. from the `saboga-manage` container:
-
-  ```bash
-  docker compose -f api-testing/docker-compose.yml --profile manage run --rm -w /app \
-    -v "$PWD/api:/app/api" -v "$PWD/tests:/app/tests" \
-    -e SABOGA_TEST_DB=saboga_pytest \
-    saboga-manage uv run --with pytest python -m pytest tests/ --import-mode importlib -q
-  ```
-
-Migrations are applied once at bootstrap. Tests that write rows clean up with an
-autouse fixture (see `tests/test_random_boardgame.py`). `FORCE_SCRIPT_NAME="/api"`
-is prepended automatically, so request the bare path (e.g. `/boardgames/random/`).
-
-See ADR 0011 (`docs/adr/0011-test-database.md`) for why this setup exists.
+- The test bootstrap (`tests/conftest.py`) owns database config, so a plain
+  `pytest` / `just test` run needs no setup: tests get a throwaway database
+  (in-memory SQLite or a scratch test DB) — never a seeded dev database.
+- A dedicated env var switches the suite to the real database inside the
+  docker stack (run from the project's manage container); document both modes
+  in the conftest docstring, and record the choice in an ADR if it had a
+  rejected alternative.
+- Tests that write rows clean up with an autouse fixture.
+- If the app sets `FORCE_SCRIPT_NAME` (e.g. `/api`), request the bare path in
+  tests — the prefix is prepended automatically.

@@ -110,14 +110,13 @@ data for ranked games plus co-occurrence graphs. ADRs live in `docs/adr/`.
 
 ### Repository map
 
-- `api/` — the single Django app: `models.py`, `serializers.py`, `views/`
-  (one file per resource), `urls.py` router, `uploads/` (BGG ingestion),
-  `graphs/` (networkx projections), `management/commands/` (sync_bgg,
-  build_graphs)
+- `api/` — the single Django app: `models.py`, `serializers.py`, `views/` (one
+  file per resource), `urls.py` router, `uploads/` (BGG ingestion), `graphs/`
+  (networkx), `management/commands/` (sync_bgg, build_graphs)
 - `saboga_project/` — Django project (settings, root urls)
-- `api-testing/` — docker-compose stacks, Traefik/Prometheus/Grafana config
+- `api-testing/` — docker-compose stacks, Traefik/Prometheus/Grafana config;
+  `Makefile` is legacy (conda/MongoDB) — prefer the `justfile`
 - `docs/adr/` — architecture decisions; `changelog.d/` — scriv fragments
-- `Makefile` — legacy conda/MongoDB targets; prefer the `justfile`
 
 ### Invariants
 
@@ -125,8 +124,7 @@ data for ranked games plus co-occurrence graphs. ADRs live in `docs/adr/`.
   route in `api/urls.py`; non-router endpoints in `SabogaAPIRootView.extra_links`.
 - Every endpoint carries `@extend_schema` (drf-spectacular); pagination is
   Link-header based project-wide.
-- URLs carry an `/api` prefix (`FORCE_SCRIPT_NAME`); Traefik strips it.
-- Configuration via env vars (POSTGRES_PASSWORD, BGG_USERNAME, BGG_PASSWORD, BGG_API_KEY), set in `api-testing/.env` locally.
+- URLs carry an `/api` prefix (`FORCE_SCRIPT_NAME`); Traefik strips it. Config via env vars (POSTGRES_PASSWORD, BGG_*), set in `api-testing/.env`.
 - `DEBUG = True` and a hardcoded `SECRET_KEY` sit in `settings.py`: do not
   rely on env-based settings (known debt).
 
@@ -134,6 +132,9 @@ data for ranked games plus co-occurrence graphs. ADRs live in `docs/adr/`.
 
 - pytest in `tests/` (Django bootstrapped in `conftest.py`, importlib mode,
   coverage over `api/`); the suite runs inside `just qa`.
+- The suite has a database: in-memory SQLite by default; `SABOGA_TEST_DB=<name>`
+  runs it against the dockerized Postgres (scratch DB only, never the seeded
+  `saboga` dev DB — see ADR 0011 for the exact compose command).
 - TDD scope: every new endpoint and every bug fix starts with a failing
   test; `sync_bgg` parsing changes always get one.
 
@@ -141,8 +142,7 @@ data for ranked games plus co-occurrence graphs. ADRs live in `docs/adr/`.
 
 - Commits to `main` are blocked by pre-commit: work on feature branches.
 - User-visible changes get a changelog fragment in `changelog.d/`.
-- Releases: bump `pyproject.toml` on a `release/*` branch, publish a GitHub
-  release; CI builds and pushes the GHCR image.
+- Releases: bump `pyproject.toml` on `release/*`; the GitHub release triggers the GHCR image build.
 
 ### Escalation list
 
