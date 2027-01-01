@@ -31,10 +31,10 @@ def _latest_heterogeneous() -> models.HeterogeneousGraphData | None:
     return models.HeterogeneousGraphData.objects.order_by("-created_at").first()
 
 
-def _adjacency(snapshot: models.ProjectedGraphData) -> dict[str, list[str]]:
+def _neighbor_lists(snapshot: models.ProjectedGraphData) -> dict[str, list[str]]:
     """Undirected neighbor lists from a snapshot's stored edges."""
     adjacency: dict[str, list[str]] = {}
-    for edge in snapshot.edges:  # ty: ignore[not-iterable]
+    for edge in snapshot.edges:
         adjacency.setdefault(edge["source"], []).append(edge["target"])
         adjacency.setdefault(edge["target"], []).append(edge["source"])
     return adjacency

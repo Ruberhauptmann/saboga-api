@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.parsers import FileUploadParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -42,12 +42,13 @@ class BggRanksImportView(APIView):
             }
         },
         parameters=[
-            {
-                "name": "include_unranked",
-                "in": "query",
-                "schema": {"type": "string", "enum": ["true", "false"]},
-                "description": "Also import games without a rank (rank 0)",
-            }
+            OpenApiParameter(
+                name="include_unranked",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                enum=["true", "false"],
+                description="Also import games without a rank (rank 0)",
+            )
         ],
         responses=serializers.ImportSummarySerializer,
     )

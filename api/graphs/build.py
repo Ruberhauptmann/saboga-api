@@ -221,21 +221,3 @@ def _entity_game_counts() -> dict[str, int]:
         for entity_id, n in rows:
             counts[f"{relation}-{entity_id}"] = n
     return counts
-
-
-def build_all(
-    min_weight: int,
-    with_heterogeneous: bool = False,
-    *,
-    min_games: int | None = None,
-    max_nodes: int | None = None,
-) -> dict:
-    built = {}
-    for relation in cooccurrence.RELATION_MODELS:
-        built[relation] = build_projection(
-            relation, min_weight, min_games=min_games, max_nodes=max_nodes
-        )
-    if with_heterogeneous:
-        build_heterogeneous(min_weight)
-        built["heterogeneous"] = "built"
-    return built

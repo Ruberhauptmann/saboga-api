@@ -103,6 +103,7 @@ class RankHistory(BaseModel):
     boardgame = models.ForeignKey(
         Boardgame, on_delete=models.CASCADE, related_name="rank_history"
     )
+    boardgame_id: int  # FK column attribute, declared for the type checker
     date = models.DateField(db_index=True)
     bgg_rank = models.IntegerField(null=True, blank=True)
     bgg_average_rating = models.FloatField(null=True, blank=True)

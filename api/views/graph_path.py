@@ -1,9 +1,14 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.views import APIView
 from rest_framework.response import Response
 
 from .. import serializers
-from .graph_common import GRAPH_TYPES, PROJECTION_TYPES, _adjacency, _latest_projection
+from .graph_common import (
+    GRAPH_TYPES,
+    PROJECTION_TYPES,
+    _latest_projection,
+    _neighbor_lists,
+)
 
 
 def _bfs_path(
@@ -65,20 +70,20 @@ class GraphPathView(APIView):
 
     @extend_schema(
         parameters=[
-            {
-                "name": "from_bgg_id",
-                "in": "query",
-                "required": True,
-                "schema": {"type": "integer"},
-                "description": "BGG id of the start entity",
-            },
-            {
-                "name": "to_bgg_id",
-                "in": "query",
-                "required": True,
-                "schema": {"type": "integer"},
-                "description": "BGG id of the goal entity",
-            },
+            OpenApiParameter(
+                name="from_bgg_id",
+                type=int,
+                location=OpenApiParameter.QUERY,
+                required=True,
+                description="BGG id of the start entity",
+            ),
+            OpenApiParameter(
+                name="to_bgg_id",
+                type=int,
+                location=OpenApiParameter.QUERY,
+                required=True,
+                description="BGG id of the goal entity",
+            ),
         ],
         responses=serializers.GraphPathSerializer,
     )
@@ -99,7 +104,7 @@ class GraphPathView(APIView):
             return endpoints
         source, target = endpoints
 
-        adjacency = _adjacency(snapshot)
+        adjacency = _neighbor_lists(snapshot)
 
         if source not in adjacency or target not in adjacency:
             return Response(

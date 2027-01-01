@@ -1,5 +1,5 @@
 from django.db.models import Q
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.views import APIView
 from rest_framework.response import Response
 
@@ -22,12 +22,11 @@ class SearchView(APIView):
 
     @extend_schema(
         parameters=[
-            {
-                "name": "query",
-                "in": "query",
-                "schema": {"type": "string"},
-                "required": False,
-            },
+            OpenApiParameter(
+                name="query",
+                type=str,
+                location=OpenApiParameter.QUERY,
+            )
         ],
         responses=serializers.SearchResultSerializer(many=True),
     )

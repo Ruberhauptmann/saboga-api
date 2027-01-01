@@ -9,15 +9,22 @@ import csv
 import io
 import zipfile
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
 
 from django.db import transaction
+
+if TYPE_CHECKING:
+    from django.db.models import CharField
 
 from api import models
 from api.logger import configure_logger
 
 logger = configure_logger()
 
-NAME_MAX_LENGTH = models.Boardgame._meta.get_field("name").max_length  # noqa: SLF001
+NAME_MAX_LENGTH = cast(
+    "CharField",
+    models.Boardgame._meta.get_field("name"),  # noqa: SLF001
+).max_length
 BATCH_SIZE = 1000
 
 # The endpoint is unauthenticated, so it must refuse anything that is not
@@ -163,6 +170,8 @@ def parse_bgg_ranks_zip(data: bytes, include_unranked: bool = False) -> ParseRes
 def _parse_row(record: dict[str, str], columns: dict[str, str]) -> RanksRow | None:
     def get(canonical: str) -> str | None:
         header = next((h for h, c in columns.items() if c == canonical), None)
+        if header is None:
+            return None
         value = record.get(header)
         if value is None or not value.strip():
             return None

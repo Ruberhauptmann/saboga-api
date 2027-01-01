@@ -1,4 +1,4 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.views import APIView
 from rest_framework.response import Response
 
@@ -24,13 +24,13 @@ def _load_snapshot(graph_type: str) -> tuple | None:
         snapshot = _latest_heterogeneous()
         if snapshot is None:
             return None
-        vectors = (snapshot.embeddings or {}).get("vectors") or {}  # ty: ignore[unresolved-attribute]
+        vectors = (snapshot.embeddings or {}).get("vectors") or {}
         return snapshot, vectors, "game", "weight"
 
     snapshot = _latest_projection(graph_type)
     if snapshot is None:
         return None
-    weight_key = "lift" if snapshot.edges and "lift" in snapshot.edges[0] else "weight"  # ty: ignore[not-subscriptable]
+    weight_key = "lift" if snapshot.edges and "lift" in snapshot.edges[0] else "weight"
     prefix = graph_type if graph_type in GRAPH_TYPES else None
     return snapshot, {}, prefix, weight_key
 
@@ -66,7 +66,7 @@ def _similar_heterogeneous(
         # node2vec k-NN over games only (the space mixes games and
         # attributes); shared_neighbors is still reported (0 when the
         # games share no attribute directly but rank close anyway)
-        games = {node["id"] for node in snapshot.nodes if node.get("type") == "game"}  # ty: ignore[not-iterable]
+        games = {node["id"] for node in snapshot.nodes if node.get("type") == "game"}
         results = embeddings.similar_nodes(vectors, center, limit=limit, restrict=games)
         adjacency = similarity.adjacency_for_snapshot(snapshot)
         center_neighbors = set(adjacency.get(center, {}))
@@ -77,7 +77,7 @@ def _similar_heterogeneous(
         return results, "embedding"
 
     adjacency = similarity.adjacency_for_snapshot(snapshot)
-    n_documents = sum(1 for node in snapshot.nodes if node.get("type") == "game")  # ty: ignore[not-iterable]
+    n_documents = sum(1 for node in snapshot.nodes if node.get("type") == "game")
     results = similarity.similar_nodes(
         adjacency,
         center,
@@ -111,33 +111,33 @@ class GraphSimilarityView(APIView):
     """
 
     @extend_schema(
-        parameters=[  # ty: ignore[invalid-argument-type]
-            {
-                "name": "bgg_id",
-                "in": "query",
-                "required": True,
-                "schema": {"type": "integer"},
-                "description": (
+        parameters=[
+            OpenApiParameter(
+                name="bgg_id",
+                type=int,
+                location=OpenApiParameter.QUERY,
+                required=True,
+                description=(
                     "BGG id of the entity to find matches for. On single-relation "
                     "graphs this is the node's own BGG id; on the heterogeneous "
                     "graph it is the game's."
                 ),
-            },
-            {
-                "name": "node_id",
-                "in": "query",
-                "schema": {"type": "string"},
-                "description": (
+            ),
+            OpenApiParameter(
+                name="node_id",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description=(
                     "Direct node id (e.g. 'category-42') for multi-relation graphs "
                     "such as category_mechanic; overrides bgg_id."
                 ),
-            },
-            {
-                "name": "limit",
-                "in": "query",
-                "schema": {"type": "integer", "default": 20, "maximum": 50},
-                "description": "How many matches to return",
-            },
+            ),
+            OpenApiParameter(
+                name="limit",
+                type={"type": "integer", "default": 20, "maximum": 50},
+                location=OpenApiParameter.QUERY,
+                description="How many matches to return",
+            ),
         ],
         responses=serializers.GraphSimilaritySerializer,
     )

@@ -1,16 +1,16 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.views import APIView
 from rest_framework.response import Response
 
 from .. import models, serializers
-from .graph_common import GRAPH_TYPES, _adjacency, _latest_projection
+from .graph_common import GRAPH_TYPES, _latest_projection, _neighbor_lists
 
 
 def _ego_subgraph(
     snapshot: models.ProjectedGraphData, center: str, depth: int
 ) -> tuple[list[dict], list[dict]] | None:
     """Nodes and edges within ``depth`` hops of ``center``; None if absent."""
-    adjacency = _adjacency(snapshot)
+    adjacency = _neighbor_lists(snapshot)
     if center not in adjacency:
         return None
 
@@ -44,19 +44,21 @@ class GraphEgoView(APIView):
 
     @extend_schema(
         parameters=[
-            {
-                "name": "bgg_id",
-                "in": "query",
-                "required": True,
-                "schema": {"type": "integer"},
-                "description": "BGG id of the entity at the center",
-            },
-            {
-                "name": "depth",
-                "in": "query",
-                "schema": {"type": "integer", "enum": [1, 2], "default": 1},
-                "description": "How many hops to include around the center",
-            },
+            OpenApiParameter(
+                name="bgg_id",
+                type=int,
+                location=OpenApiParameter.QUERY,
+                required=True,
+                description="BGG id of the entity at the center",
+            ),
+            OpenApiParameter(
+                name="depth",
+                type=int,
+                location=OpenApiParameter.QUERY,
+                enum=[1, 2],
+                default=1,
+                description="How many hops to include around the center",
+            ),
         ],
         responses=serializers.EgoGraphSerializer,
     )
@@ -108,7 +110,7 @@ class GraphEgoView(APIView):
                         "node_count": len(nodes),
                         "edge_count": len(edges),
                         "snapshot_created_at": snapshot.created_at,
-                        **snapshot.meta,  # ty: ignore[invalid-argument-type]
+                        **snapshot.meta,
                     },
                 }
             ).data

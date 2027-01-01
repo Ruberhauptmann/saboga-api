@@ -1,4 +1,4 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.views import APIView
 from rest_framework.response import Response
 
@@ -15,12 +15,13 @@ class GraphDetailView(APIView):
 
     @extend_schema(
         parameters=[
-            {
-                "name": "with_edges",
-                "in": "query",
-                "schema": {"type": "string", "enum": ["true", "false"]},
-                "description": "Set false to omit the edge list (smaller response)",
-            }
+            OpenApiParameter(
+                name="with_edges",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                enum=["true", "false"],
+                description="Set false to omit the edge list (smaller response)",
+            )
         ],
         responses=serializers.GraphDetailSerializer,
     )
