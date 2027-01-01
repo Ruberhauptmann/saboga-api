@@ -24,6 +24,8 @@ dependencies = [
 dev = [
     "django-extensions>=4.1",
     "pre-commit>=4.5.1",
+    "pytest>=8.4",
+    "pytest-cov>=6.2",
     "ruff>=0.14.10",
 ]
 lint = [
@@ -32,3 +34,7 @@ lint = [
 type = [
     "ty>=0.0.21",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

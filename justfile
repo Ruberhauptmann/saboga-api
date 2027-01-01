@@ -7,7 +7,7 @@ help:
 qa *args: lint type (test args)
 
 test *args:
-    uv run pytest tests/ --import-mode importlib --cov src --cov-report xml --junitxml=report.xml "$@"
+    uv run pytest tests/ --import-mode importlib --cov api --cov-report xml --junitxml=report.xml "$@"
     uv run coverage report -m
 
 
